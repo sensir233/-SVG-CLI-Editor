@@ -14,6 +14,7 @@ import type { DocumentSnapshotter } from "./history/DocumentSnapshotter.js";
 
 export class EditorSession implements CommandExecutor, CommandContext {
   private _document: SvgDocument | undefined;
+  private _loadedPath: string | undefined;
 
   public constructor(
     private readonly registry: CommandRegistry,
@@ -25,8 +26,16 @@ export class EditorSession implements CommandExecutor, CommandContext {
     return this._document;
   }
 
+  public get loadedPath(): string | undefined {
+    return this._loadedPath;
+  }
+
   public setDocument(document: SvgDocument): void {
     this._document = document;
+  }
+
+  public setLoadedPath(path: string | undefined): void {
+    this._loadedPath = path;
   }
 
   public requireDocument(): SvgDocument {
@@ -86,7 +95,10 @@ export class EditorSession implements CommandExecutor, CommandContext {
 
       const result = command.execute(this, arguments_);
 
-      if (command.category === "document") {
+      if (
+        command.category === "document" ||
+        result.effect === "document"
+      ) {
         this.history.resetAfterDocumentCommand();
       }
 

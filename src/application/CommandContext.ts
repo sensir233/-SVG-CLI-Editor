@@ -4,7 +4,9 @@ import type { SvgDocument } from "../domain/SvgDocument.js";
 
 export interface CommandContext {
   readonly document: SvgDocument | undefined;
+  readonly loadedPath: string | undefined;
   setDocument(document: SvgDocument): void;
+  setLoadedPath(path: string | undefined): void;
   requireDocument(): SvgDocument;
   requireShape(id: string): Shape;
   requireContainer(id: string): GroupShape;

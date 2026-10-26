@@ -2,12 +2,11 @@
 
 ## 1. 当前阶段与边界
 
-当前已完成 Lab1 Phase 5，本文件记录领域模型、命令、组合操作、文档 Memento 和撤销重做后的实际结构。仓库现在支持基础编辑、组合/层级操作及 `undo/redo`；SVG IO 和显示类命令仍将在后续阶段实现。
+当前已完成 Lab1 Phase 6，Phase 1 要求的全部 CLI 命令已实现。仓库支持领域图形、组合/层级操作、Memento/undo-redo、SVG read/save、canvas 和 tree/show；只剩 `box` 插件与最终验收阶段。
 
 后续阶段才做的工作：
 
 - 不实现 `box` 插件或任何插件注册机制的具体代码。
-- 不实现 SVG 读写或显示类命令。
 - 不把课程示例输出写成已通过的测试结果。
 
 功能验收契约见 [`Phase1AcceptanceChecklist.md`](Phase1AcceptanceChecklist.md)。
@@ -41,6 +40,14 @@ src/
 │   ├── ShapeFactory.ts
 │   ├── ShapeTypeNameVisitor.ts
 │   ├── ApplicationError.ts
+│   ├── ShapeSummaryVisitor.ts
+│   ├── ShapeDetailsVisitor.ts
+│   ├── TreeFormatter.ts
+│   ├── ShowFormatter.ts
+│   ├── io/
+│   │   ├── DocumentReader.ts
+│   │   ├── DocumentWriter.ts
+│   │   └── SvgReadResult.ts
 │   ├── history/
 │   │   ├── CommandHistory.ts
 │   │   ├── DocumentSnapshot.ts
@@ -60,12 +67,18 @@ src/
 │       ├── AddToGroupCommand.ts
 │       ├── FrontCommand.ts
 │       ├── BackCommand.ts
+│       ├── ReadCommand.ts
+│       ├── SaveCommand.ts
+│       ├── CanvasCommand.ts
+│       ├── TreeCommand.ts
+│       ├── ShowCommand.ts
 │       ├── UndoCommand.ts
 │       ├── RedoCommand.ts
 │       └── HelpCommand.ts
 ├── svg/
 │   ├── SvgDocumentReader.ts
-│   └── SvgDocumentWriter.ts
+│   ├── SvgDocumentWriter.ts
+│   └── SvgShapeSerializer.ts
 ├── cli/
 │   ├── CliApplication.ts
 │   ├── CommandLexer.ts
@@ -75,6 +88,7 @@ src/
 tests/
 ├── domain/
 ├── application/
+├── svg/
 └── cli/
 ```
 
@@ -108,6 +122,15 @@ Phase 5 历史结构：
 - `DocumentSnapshot` 冻结画布尺寸和根节点快照；每个图形快照及 Group 子数组也被冻结。
 - `CommandHistory` 持有 undo/redo 两个栈、一个 IO barrier 和统一错误规则。
 - `EditorSession` 根据命令分类元数据决定普通执行、文档命令屏障或完整编辑事务；CLI 不接触历史栈。
+
+Phase 6 IO/显示结构：
+
+- Application 通过 `DocumentReader`/`DocumentWriter` 端口读取和写入文档，不导入 `node:fs`。
+- `src/svg` 实现端口：Reader 负责 XML DOM、候选文档、自动 ID 和警告；Writer 负责序列化和安全文件替换。
+- Reader 使用 `ShapeFactory.createFromSvg` 集中完成 SVG 标签/允许属性到领域构造器的映射。
+- Writer 使用 `SvgShapeSerializer` 访问者输出六种图形，不在 Writer 中按类型 switch。
+- `TreeFormatter`/`ShowFormatter` 使用独立 ShapeVisitor 生成显示文本，CLI 和 Domain 不负责格式化。
+- `CommandResult.effect` 表达执行后效果；canvas 查询为 `none`，尺寸实际改变为 `document`，由 Session 统一触发 IO 屏障。
 
 ### 2.2 组件/包依赖图
 
@@ -257,6 +280,12 @@ CliApplication
 
 CLI 只负责词法分析和文本 I/O；参数个数、类型、容器存在性等命令语法由 application 命令处理；几何和层级规则仍由 domain 处理。`EditorSession` 是当前工作文档和命令执行的单一入口，不会解析具体命令语法。
 
+Phase 6 扩展了统一执行效果：
+
+- `read`、`save` 静态声明为 `document`，成功后由 Session 清空历史并启用 IO 屏障。
+- `tree`、`show` 静态声明为 `readOnly`，不进入历史。
+- `canvas` 静态声明为 `readOnly`，但 `CommandResult.effect` 可动态声明 `document`。查询或尺寸未变化不触发屏障；实际修改尺寸触发屏障。Session 只读取分类/effect，不判断命令名。
+
 Phase 5 已实现通用历史机制：
 
 - `EditorCommand.category` 将命令声明为 `edit`、`document`、`readOnly` 或 `history`；`EditorSession` 按元数据处理，不使用大量命令名条件分支。
@@ -273,14 +302,22 @@ Phase 5 已实现通用历史机制：
 
 ### 2.6 SVG 端口与适配
 
-`application` 声明类似以下端口，具体签名在阶段 6 依据实际模型定型：
+`application` 声明并实际使用以下同步端口：
 
 ```text
 DocumentReader.read(path): ReadResult
 DocumentWriter.write(document, path): void
 ```
 
-`svg` 模块实现这些端口。读取时先构建完整候选文档并分配缺失 ID，全部成功后才替换当前文档；警告随结果返回给 CLI 输出。写入通过具体图形的序列化访问者组装 XML，避免在 Writer 中堆积类型判断。这样非法文件不会留下半完成文档。
+`svg` 模块实现这些端口：
+
+- Reader 使用 `@xmldom/xmldom` 的 DOM Parser，解析前拒绝 DOCTYPE/ENTITY，parser 的 warning/error 都视为失败。
+- Reader 校验 SVG 根、命名空间、画布尺寸、元素和属性；`transform`、未知元素、叶子子元素等不能无损表达的内容显式拒绝。
+- 先收集全文档显式 ID 并检查大小写敏感重复，再按文档顺序为缺失 ID 分配 `标签名+序号`，跳过已有冲突，并返回 `warning:` 行。
+- 候选文档完整构建成功后才交给 ReadCommand；失败不影响当前文档、路径、历史和屏障。
+- Writer 通过 `SvgShapeSerializer` 访问者生成 XML，正确转义 text 和属性值，省略的样式不写入默认值。
+- Writer 先完整序列化并写同目录临时文件，再 rename 覆盖；目标为目录等非法路径会被拒绝，失败不替换目标。
+- no-argument `save` 只使用最近一次 `read` 路径；成功保存到其他显式路径不会改变 loadedPath。
 
 ### 2.7 错误模型与状态不变性
 
@@ -300,6 +337,8 @@ Phase 4 同时增加 `assertCanMove`：所有叶子预检移动后的全部坐�
 
 Phase 5 的 `CommandHistory` 使用 `HISTORY_UNAVAILABLE`、`IO_BARRIER` 和 `INVALID_SNAPSHOT` 表达历史边界与快照错误。IO 屏障下 undo/redo 统一输出 `undo not allowed after io command`；空栈分别输出 `nothing to undo`/`nothing to redo`。
 
+Phase 6 XML/文件错误统一为 ApplicationError：不可读文件输出 `cannot read file: <path>`，不可写文件输出 `cannot write file: <path>`；非法 XML、缺失/非法画布尺寸、重复 ID、未知 SVG 元素、未知属性和不安全 DTD 均显式失败。read/save 失败不会触发 `document` effect，因此旧历史与屏障状态保持不变。
+
 ## 3. 变化点与预留策略
 
 | 可能变化 | 影响位置 | 当前策略/理由 |
@@ -309,6 +348,9 @@ Phase 5 的 `CommandHistory` 使用 `HISTORY_UNAVAILABLE`、`IO_BARRIER` 和 `IN
 | Command 增加操作类型 | `application/commands`、命令注册表 | 一条命令一个类，历史只面向统一接口，无需修改 `CommandHistory` |
 | 文档规模增大，快照成本过高 | `DocumentSnapshot`、`DocumentSnapshotter`、`CommandHistory` | 保持 Command/History API，未来可替换为增量 Memento；当前优先完整快照的正确性 |
 | SVG 语法或第三方 XML 库变化 | `svg` 适配器 | 领域不依赖 XML DOM；端口隔离具体库和格式细节 |
+| SVG 增加基础标签/属性 | `ShapeFactory.createFromSvg`、Reader 校验、Serializer 访问者 | 标签构造仍集中在 Factory；未知且不能无损表达的语义显式拒绝 |
+| 显示格式变化 | `TreeFormatter`、`ShowFormatter`、摘要访问者 | 格式化独立于 Domain 和 CLI 输出循环 |
+| 文件路径/保存策略变化 | `ReadCommand`、`SaveCommand`、EditorSession loadedPath | 唯一 read 更新 loadedPath；显式 save 不覆盖读入路径语义 |
 | CLI 语法扩展 | lexer/parser/command registry | 解析、分派和业务执行分离；语法变化不进入 domain |
 | 修改历史策略或 IO 限制 | `CommandHistory`、文档命令 | 历史策略集中，不散落在各命令或 CLI |
 | 图形新增可编辑属性 | 对应具体 Shape 的白名单实现 | 属性语义由类型自身多态处理，不在全局写大分支 |
@@ -451,18 +493,45 @@ Phase 5 的 `CommandHistory` 使用 `HISTORY_UNAVAILABLE`、`IO_BARRIER` 和 `IN
 - 手工验收之前增加自动化测试，覆盖 init 失败保留旧历史、IO 后失败编辑不解除屏障、首个成功编辑解除屏障、恢复失败不移动栈指针、中途异常回滚和普通验证失败保持对象身份。
 - 最后补充 CommandHistory 栈重置、真实 CLI undo/redo 流、before/after 快照捕获失败与执行旁路架构测试，最终为 17 个测试文件、123 项全部通过。
 
+### 轮次 17：第六阶段 IO 架构实现（2026-10-26）
+
+- Application 新增同步 `DocumentReader`/`DocumentWriter` 端口、`SvgReadResult` 和 loadedPath 状态；EditorSession 仍是唯一命令入口。
+- 静态 `document` 分类继续处理 read/save；canvas 保持 `readOnly` 分类，但通过 `CommandResult.effect` 在执行后声明是否实际修改文档。Session 不按命令名判断。
+- Reader 使用 `@xmldom/xmldom`，先拒绝 DTD/ENTITY，再构建完整候选文档。显式 ID 先全量收集并查重，缺失 ID 再按文档顺序分配，避让所有显式 ID。
+- `ShapeFactory.createFromSvg` 成为命令创建、快照恢复之外的统一 SVG 标签入口，严格校验支持属性；transform、未知元素、叶子子元素和不能无损表达的属性显式失败。
+- Writer 使用独立 `SvgShapeSerializer` 访问者输出 XML；样式省略保持 undefined，text/属性值分别转义。文件采用同目录临时文件 + rename，且拒绝把目录作为文件覆盖。
+- loadedPath 只由成功 read 更新；显式 save 到其他路径不改变后续无参 save 目标；未 read 的无参 save 明确失败。
+
+### 轮次 18：实际失败与纠正（2026-10-26）
+
+- 专项首轮 21/36 通过。`@xmldom/xmldom` 类型声明包含 `getAttributeNames()`，但当前运行时 Element 未实现；改为遍历 `attributes.item()`，避免依赖不存在的 DOM 方法。
+- Writer 首轮测试在 Group 已入档后直接 appendChild，被第四阶段所有权约束正确拒绝；测试改用 `SvgDocument.addShape(text, group)`，没有放宽领域约束。
+- Reader 全类型测试把“外层 Group + 内层 Group + 五叶子”的数量误写为 6，实际正确为 7；修正断言。
+- 为严格满足非法 XML 失败策略，把 parser 的 warning 也从容忍改为失败，避免带病读取。
+- 发现叶子元素包含子元素时会静默忽略，增加显式拒绝；发现 Writer 可能把目录当作可覆盖目标，增加 regular-file 检查和临时文件清理测试。
+
+### 轮次 19：第六阶段全量与 CLI 验收（2026-10-26）
+
+- 全量测试达到 22 个测试文件、161 项全部通过；构建和包含测试的严格类型检查通过。
+- 真实 CLI 会话 A 创建两节点流程图，tree/show 输出正确中文与几何属性，保存后 undo 被 IO 屏障拒绝。
+- 新 CLI 进程会话 B read 回完整层级，move node2 后 undo/redo 正常，save updated.svg 后 undo 被屏障拒绝。
+- 会话 C 验证 canvas 查询不触发屏障、修改后显示新尺寸，undo 被拒绝。
+- Windows PowerShell 5.1 默认管道代码页曾把中文参数变成 `??`；设置 UTF-8 管道编码后同一会话完整通过。该问题是终端环境，不修改编辑器协议。
+- 最后补充 read 清空旧历史、SVG 适配器依赖和只读屏障保持测试，最终为 23 个测试文件、165 项全部通过。
+
 ## 5. 一致性自查
 
-本节在每个开发阶段结束时更新；当前为 Phase 5 状态。
+本节在每个开发阶段结束时更新；当前为 Phase 6 状态。
 
-1. 模块划分：domain 保留类层次并负责缩放/移动预检、受控树结构和全局索引；application 具有会话、注册表、参数包装、图形工厂、类型名访问者、快照/历史与每命令一类；cli 具有词法器、解析错误与 REPL。实际结构与方案一致。
+1. 模块划分：domain 保留类层次并负责缩放/移动预检、受控树结构和全局索引；application 具有会话、命令、端口、工厂、快照/历史、显示格式化；svg 实现 Reader/Writer/Serializer；cli 保持词法器与 REPL。实际结构与方案一致。
 2. 依赖方向：domain 无 `node:*`、application、SVG、CLI 导入；application 可依赖 domain，无 CLI/SVG/Node API 导入；CLI 只依赖 application 接口和 Node 标准流/readline，没有直接导入 domain。`domainArchitecture.test.ts` 与 `cliArchitecture.test.ts` 自动检查。
-3. 分派集中：命令名只通过 `CommandRegistry` 映射，图形类型名只通过 `ShapeFactory` 映射；application/CLI 中没有 `switch`。几何和属性操作通过 Shape 多态执行，容器校验之外没有图形类型分支。
+3. 分派集中：命令名只通过 `CommandRegistry` 映射；CLI/快照/SVG 标签的图形创建集中到 `ShapeFactory`；XML 输出通过访问者。application/CLI 中没有 `switch`。
 4. 结构修改集中：Application 源码不调用 Group 的 append/remove 内部入口；五个结构命令调用 `SvgDocument` 聚合 API。已入档 Group 的直接公开修改由回归测试验证为拒绝。
 5. 历史集中：CLI 不访问历史栈；`CommandHistory` 和 Memento 只在 Application 中；Domain 不知道 undo/redo。`EditorSession.execute` 是唯一公共执行入口，`CommandRegistry` 只负责解析命令对象。
 6. 快照分派：捕获通过 ShapeVisitor 双重分派，恢复通过现有 `ShapeFactory` 的集中类型映射；没有新增图形类型 switch，也没有依赖 SVG 文件序列化。
-7. 阶段边界：`box`、tree/show/save/read/canvas 未实现；help 显示当前十四项真实命令（含 undo/redo）。
-8. 错误与状态：应用边界把领域错误归一为 `ApplicationError`；CLI 捕获所有命令错误并继续循环。测试覆盖编辑失败、快照恢复失败、历史空栈、IO 屏障、对象身份与中途异常回滚。
+7. IO 分派：Application 端口隔离具体文件与 XML 实现；read 失败不提交候选文档；save 先临时文件后替换；`CommandResult.effect` 统一支持 canvas 动态 IO 语义。
+8. 阶段边界：Phase 1 全部 CLI 命令已实现；`box` 插件和最终验收尚未实现。
+9. 错误与状态：应用边界把领域错误归一为 `ApplicationError`；CLI 捕获所有命令错误并继续循环。测试覆盖编辑失败、快照恢复失败、历史空栈、XML/文件失败、IO 屏障、对象身份与中途异常回滚。
 
 ## 6. 质量保证手段
 
@@ -553,3 +622,20 @@ git status --short
 专项覆盖六种图形完整快照、快照不可变、恢复顺序/样式/文本/父子关系/Group token、十类编辑命令撤销重做、复杂结构、redo 清理、失败编辑原子性、空栈、IO 屏障、init 失败保留历史、恢复失败不移动栈指针及中途异常回滚。
 
 仍未完成：tree/show、canvas、read/save、IO 命令的 SVG round-trip、插件和 box。
+
+### Phase 6 实际验证结果（2026-10-26）
+
+| 命令/验证 | 结果 |
+|---|---|
+| `npm run build` | 退出码 0 |
+| `npm test` | 23 个测试文件、165 项全部通过 |
+| `npx tsc -p tsconfig.json --noEmit` | 退出码 0，包含测试文件 |
+| SVG Reader | 六类图形、嵌套、自动 ID、XML/属性/文件错误共 14 项测试通过 |
+| SVG Writer | 全类型、转义、覆盖、目录拒绝、临时文件清理共 4 项通过 |
+| Round-trip | DocumentSnapshot 语义完全相同 |
+| CLI 会话 A | tree/show 正确，save 后 undo 被屏障拒绝 |
+| CLI 会话 B | read 后结构与保存前一致，move undo/redo 正常，save 后屏障生效 |
+| CLI 会话 C | canvas 查询无屏障，修改后屏障生效 |
+| `git diff --check` | 提交前检查空白错误 |
+
+仍未完成：box 插件、插件注册机制和最终验收阶段。

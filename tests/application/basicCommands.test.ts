@@ -257,7 +257,11 @@ describe("basic editing commands", () => {
       "no document. use 'init' or 'read' first"
     );
     expect(editor.execute("help")).toContain("init [w] [h]");
-    expect(editor.execute("help")).not.toContain("tree [id]");
+    expect(editor.execute("help")).toContain("tree [id]");
+    expect(editor.execute("help")).toContain("show <id>");
+    expect(editor.execute("help")).toContain("read <file.svg>");
+    expect(editor.execute("help")).toContain("save [file.svg]");
+    expect(editor.execute("help")).toContain("canvas [w] [h]");
     expect(editor.execute("help")).toContain("undo");
     expect(editor.execute("help")).toContain("redo");
   });
@@ -268,8 +272,8 @@ describe("basic editing commands", () => {
     editor.execute("create", "g", "scene");
     const document = editor.document;
 
-    expect(() => editor.execute("save")).toThrow("unknown command: save");
-    expect(() => editor.execute("tree")).toThrow("unknown command: tree");
+    expect(() => editor.execute("zoom")).toThrow("unknown command: zoom");
+    expect(() => editor.execute("paste")).toThrow("unknown command: paste");
     expect(editor.document).toBe(document);
   });
 

@@ -27,6 +27,7 @@ export class InitCommand implements EditorCommand {
     const document = new SvgDocument(width, height);
 
     context.setDocument(document);
+    context.setLoadedPath(undefined);
     return new CommandResult(
       `canvas ${document.width}x${document.height} created`
     );

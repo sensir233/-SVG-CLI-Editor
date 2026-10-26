@@ -258,8 +258,13 @@ describe("continuous composite workflow", () => {
     expect(help).toContain("addto <gid> <id>");
     expect(help).toContain("front <id>");
     expect(help).toContain("back <id>");
-    expect(help).not.toContain("tree [id]");
+    expect(help).toContain("tree [id]");
+    expect(help).toContain("show <id>");
+    expect(help).toContain("read <file.svg>");
+    expect(help).toContain("save [file.svg]");
+    expect(help).toContain("canvas [w] [h]");
     expect(help).toContain("undo");
     expect(help).toContain("redo");
+    expect(help).not.toContain("box");
   });
 });

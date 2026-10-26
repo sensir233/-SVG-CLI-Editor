@@ -18,6 +18,14 @@ type ShapeRestorer = (snapshot: ShapeSnapshot) => Shape;
 export class ShapeFactory {
   private readonly creators = new Map<string, ShapeCreator>();
   private readonly restorers = new Map<ShapeSnapshotKind, ShapeRestorer>();
+  private readonly svgCreators = new Map<
+    string,
+    (
+      id: string,
+      attributes: ReadonlyMap<string, string>,
+      text: string
+    ) => Shape
+  >();
 
   public constructor() {
     this.creators.set("rect", (id, parameters) => {
@@ -208,6 +216,125 @@ export class ShapeFactory {
 
       return group;
     });
+
+    this.svgCreators.set("rect", (id, attributes) => {
+      this.assertSvgAttributes("rect", attributes, [
+        "x",
+        "y",
+        "width",
+        "height",
+        "fill",
+        "stroke",
+        "stroke-width"
+      ]);
+      return new RectShape(
+        id,
+        this.svgNumber("rect", attributes, "x"),
+        this.svgNumber("rect", attributes, "y"),
+        this.svgNumber("rect", attributes, "width"),
+        this.svgNumber("rect", attributes, "height"),
+        attributes.get("fill"),
+        attributes.get("stroke"),
+        this.optionalSvgNumber("rect", attributes, "stroke-width")
+      );
+    });
+
+    this.svgCreators.set("circle", (id, attributes) => {
+      this.assertSvgAttributes("circle", attributes, [
+        "cx",
+        "cy",
+        "r",
+        "fill",
+        "stroke",
+        "stroke-width"
+      ]);
+      return new CircleShape(
+        id,
+        this.svgNumber("circle", attributes, "cx"),
+        this.svgNumber("circle", attributes, "cy"),
+        this.svgNumber("circle", attributes, "r"),
+        attributes.get("fill"),
+        attributes.get("stroke"),
+        this.optionalSvgNumber("circle", attributes, "stroke-width")
+      );
+    });
+
+    this.svgCreators.set("ellipse", (id, attributes) => {
+      this.assertSvgAttributes("ellipse", attributes, [
+        "cx",
+        "cy",
+        "rx",
+        "ry",
+        "fill",
+        "stroke",
+        "stroke-width"
+      ]);
+      return new EllipseShape(
+        id,
+        this.svgNumber("ellipse", attributes, "cx"),
+        this.svgNumber("ellipse", attributes, "cy"),
+        this.svgNumber("ellipse", attributes, "rx"),
+        this.svgNumber("ellipse", attributes, "ry"),
+        attributes.get("fill"),
+        attributes.get("stroke"),
+        this.optionalSvgNumber("ellipse", attributes, "stroke-width")
+      );
+    });
+
+    this.svgCreators.set("line", (id, attributes) => {
+      this.assertSvgAttributes("line", attributes, [
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "fill",
+        "stroke",
+        "stroke-width"
+      ]);
+      return new LineShape(
+        id,
+        this.svgNumber("line", attributes, "x1"),
+        this.svgNumber("line", attributes, "y1"),
+        this.svgNumber("line", attributes, "x2"),
+        this.svgNumber("line", attributes, "y2"),
+        attributes.get("fill"),
+        attributes.get("stroke"),
+        this.optionalSvgNumber("line", attributes, "stroke-width")
+      );
+    });
+
+    this.svgCreators.set("text", (id, attributes, text) => {
+      this.assertSvgAttributes("text", attributes, [
+        "x",
+        "y",
+        "fill",
+        "stroke",
+        "stroke-width"
+      ]);
+      return new TextShape(
+        id,
+        this.svgNumber("text", attributes, "x"),
+        this.svgNumber("text", attributes, "y"),
+        text,
+        attributes.get("fill"),
+        attributes.get("stroke"),
+        this.optionalSvgNumber("text", attributes, "stroke-width")
+      );
+    });
+
+    this.svgCreators.set("g", (id, attributes) => {
+      this.assertSvgAttributes("g", attributes, [
+        "fill",
+        "stroke",
+        "stroke-width"
+      ]);
+      return new GroupShape(
+        id,
+        attributes.get("fill"),
+        attributes.get("stroke"),
+        this.optionalSvgNumber("g", attributes, "stroke-width")
+      );
+    });
   }
 
   public create(
@@ -237,10 +364,94 @@ export class ShapeFactory {
     return restorer(snapshot);
   }
 
+  public createFromSvg(
+    tag: string,
+    id: string,
+    attributes: ReadonlyMap<string, string>,
+    text = ""
+  ): Shape {
+    const creator = this.svgCreators.get(tag);
+
+    if (creator === undefined) {
+      throw new ApplicationError(
+        "INVALID_ARGUMENT",
+        `unknown SVG element: ${tag}`
+      );
+    }
+
+    return creator(id, attributes, text);
+  }
+
   private invalidSnapshot(kind: string): ApplicationError {
     return new ApplicationError(
       "INVALID_SNAPSHOT",
       `unknown snapshot shape type: ${kind}`
     );
+  }
+
+  private assertSvgAttributes(
+    tag: string,
+    attributes: ReadonlyMap<string, string>,
+    allowed: readonly string[]
+  ): void {
+    const allowedNames = new Set(allowed);
+
+    for (const name of attributes.keys()) {
+      if (!allowedNames.has(name)) {
+        throw new ApplicationError(
+          "INVALID_ARGUMENT",
+          `unsupported SVG attribute: ${name} on <${tag}>`
+        );
+      }
+    }
+  }
+
+  private svgNumber(
+    tag: string,
+    attributes: ReadonlyMap<string, string>,
+    name: string
+  ): number {
+    const raw = attributes.get(name);
+
+    if (raw === undefined) {
+      return 0;
+    }
+
+    return this.parseSvgNumber(tag, name, raw);
+  }
+
+  private optionalSvgNumber(
+    tag: string,
+    attributes: ReadonlyMap<string, string>,
+    name: string
+  ): number | undefined {
+    const raw = attributes.get(name);
+    return raw === undefined
+      ? undefined
+      : this.parseSvgNumber(tag, name, raw);
+  }
+
+  private parseSvgNumber(tag: string, name: string, raw: string): number {
+    const normalized = raw.trim();
+    const decimalPattern =
+      /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+    if (normalized.length === 0 || !decimalPattern.test(normalized)) {
+      throw new ApplicationError(
+        "INVALID_ARGUMENT",
+        `invalid ${name} on <${tag}>: ${raw}`
+      );
+    }
+
+    const value = Number(normalized);
+
+    if (!Number.isFinite(value)) {
+      throw new ApplicationError(
+        "INVALID_ARGUMENT",
+        `invalid ${name} on <${tag}>: ${raw}`
+      );
+    }
+
+    return value;
   }
 }

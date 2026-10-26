@@ -20,6 +20,11 @@ describe("command categories", () => {
       ["addto", "edit"],
       ["front", "edit"],
       ["back", "edit"],
+      ["read", "document"],
+      ["save", "document"],
+      ["canvas", "readOnly"],
+      ["tree", "readOnly"],
+      ["show", "readOnly"],
       ["undo", "history"],
       ["redo", "history"],
       ["help", "readOnly"]
