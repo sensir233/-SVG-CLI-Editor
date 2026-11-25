@@ -1,0 +1,14 @@
+{
+  "id": "lab2/dsh-svg-validate",
+  "version": "0.1.0",
+  "main": "./lib/index.js",
+  "description": "Validate SVG source in DeepSeek Harness and return canvas size, element count and ids.",
+  "engines": {
+    "dsh": ">=0.2.0-0 <0.3.0"
+  },
+  "contributes": {
+    "tools": [
+      "svg_validate"
+    ]
+  }
+}

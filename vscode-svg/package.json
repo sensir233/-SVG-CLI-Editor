@@ -1,0 +1,29 @@
+{
+  "name": "svg-outline-badge",
+  "displayName": "SVG Outline & Badge",
+  "description": "Show a [] badge for SVG files and an SVG element outline in VS Code.",
+  "version": "0.1.0",
+  "publisher": "lab2",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}
