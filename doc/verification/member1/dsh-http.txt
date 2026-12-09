@@ -1,0 +1,5 @@
+Command: dsh --profile svg-demo --no-open --port 0
+HTTP_STATUS=200
+CONTENT_TYPE=text/html; charset=utf-8
+Plugin loaded: yes
+Local Web access token omitted from evidence

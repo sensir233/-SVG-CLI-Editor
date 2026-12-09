@@ -1,0 +1,4 @@
+dsh version: 0.2.2-rc.5
+profile bundles: @deepseek-ai/dsh-base, @deepseek-ai/dsh-web-app, dsh-svg-validate
+plugin add exit: 0
+dump-config contains plugin: True

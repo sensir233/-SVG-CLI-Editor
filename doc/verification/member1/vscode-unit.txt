@@ -1,0 +1,15 @@
+
+> svg-outline-badge@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 D:/course/高级软件/lab1/vscode-svg
+
+ ✓ test/svgPath.test.ts (2 tests) 3ms
+ ✓ test/outlineParser.test.ts (9 tests) 6ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  12:26:37
+   Duration  447ms (transform 50ms, setup 0ms, collect 71ms, tests 8ms, environment 0ms, prepare 320ms)
+
