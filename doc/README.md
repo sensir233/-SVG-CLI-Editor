@@ -1,5 +1,5 @@
 # SVG 命令行编辑器架构
-
+github地址：https://github.com/sensir233/-SVG-CLI-Editor.git
 ## 1. 当前阶段与边界
 
 当前已完成 Lab1 Phase 6，Phase 1 要求的全部 CLI 命令已实现。仓库支持领域图形、组合/层级操作、Memento/undo-redo、SVG read/save、canvas 和 tree/show；只剩 `box` 插件与最终验收阶段。
@@ -638,4 +638,3 @@ git status --short
 | CLI 会话 C | canvas 查询无屏障，修改后屏障生效 |
 | `git diff --check` | 提交前检查空白错误 |
 
-仍未完成：box 插件、插件注册机制和最终验收阶段。
