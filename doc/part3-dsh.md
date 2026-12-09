@@ -76,7 +76,7 @@ dsh 是“一切都是插件”的微内核架构。课程文档给出的插件�
 尚未确认/未验证：
 
 - 插件已用 dsh `0.2.2-rc.5` 的 patch overlay 实际加载（见第 5 节），但还没有在真实模型会话里让模型调用 `svg_validate`；
-- `@deepseek-ai/dsh-tools` 的 alpha/next 版本之间存在 peer 差异，插件用 peer 范围兼容，但需要在目标 dsh 版本上复验。
+- 本次仅复验 dsh `0.2.2-rc.5` 的安装/启动和 dsh-tools `0.2.2-rc.5`、`0.2.3-alpha.2` 的执行管线；peer 范围内的其他版本尚未验证。
 
 ---
 
@@ -150,7 +150,7 @@ npm run build
 
 结果：
 
-- `npm test`：9 个用例通过（核心校验 7 个 + 插件入口 2 个）；
+- `npm test`：15 个用例通过（核心校验 7 个 + 入口与输出契约 8 个）；
 - `npm run build`：TypeScript 编译通过，产物在 `lib/`；
 - 覆盖：正常 SVG、重复 id、畸形 XML、非 SVG 根、空输入、DOCTYPE/ENTITY、缺尺寸。
 
@@ -163,7 +163,7 @@ npm exec --yes @deepseek-ai/dsh@0.2.2-rc.5 -- \
   --profile svgtest \
   --from-default-profile web \
   --patch <patch-with-plugin-path> \
-  web --help
+  --help
 ```
 
 终端输出包含：
@@ -172,17 +172,26 @@ npm exec --yes @deepseek-ai/dsh@0.2.2-rc.5 -- \
 [dsh-svg-validate] plugin loaded
 ```
 
-说明插件入口 `apply` 被调用，`ctx.tools.register(defineTool(...))` 没有抛错。该验证使用的是绝对路径的 patch overlay，不代表 `dsh plugin add` 的 npm/pnpm 安装路径已经验证（本机未安装 pnpm）。
+说明插件入口 `apply` 被调用，且加载命令正常退出。2026-11-25 又使用 pnpm 11.25.0 在全新临时 `DSH_HOME` 复验了本地安装：先用 `--from-default-profile web` 初始化，再用插件绝对路径执行 `plugin add`。profile 同时包含 base、web-app、dsh-svg-validate 三个 bundle，配置中出现插件层。实际服务启动后，使用终端提供的本地带令牌地址访问，HTTP 返回 200；验证后已停止该临时服务，提交证据中省略访问令牌。
+
+安装与启动的完整 PowerShell 步骤见 [插件 README](../dsh-plugin/README.md#从本地-checkout-安装)。显式指定 `--profile` 后不能再追加位置参数 `web`，否则真正启动时会报 too many arguments；不能仅以 `--help` 成功判断服务已启动。
+
+### 执行管线回归
+
+```bash
+cd dsh-plugin
+npm run test:pipeline
+```
+
+脚本使用 dsh-tools 的公开 `prepare` / `dispatch` 阶段，执行 8 类输入，覆盖正常 SVG、缺宽/高、非正数、非法尺寸、重复 id 和畸形 XML。缺失尺寸字段从结果对象中省略，保证返回值是无损 JSON，再通过输出 schema 校验和 render。安装的 `0.2.3-alpha.2` 和宿主 `0.2.2-rc.5` 管线均已通过。上下文只提供无模型的测试替身；这不等于真实模型会话验证。
+
+证据：[安装摘要](verification/member1/dsh-install-summary.txt)、[HTTP 验证](verification/member1/dsh-http.txt)、[alpha 管线](verification/member1/dsh-pipeline-alpha.txt)、[rc 管线](verification/member1/dsh-pipeline-rc.txt)。
 
 ### 待完成的 dsh 会话验证
 
 在有 dsh 模型会话/凭据的环境中执行：
 
-```bash
-dsh plugin --profile svg-demo add ./dsh-plugin
-dsh --profile svg-demo --dump-config
-dsh --profile svg-demo web
-```
+先按 README 创建并安装 Web profile，再执行 `npm exec --yes @deepseek-ai/dsh@0.2.2-rc.5 -- --profile svg-demo --no-open`。本次没有使用模型凭据。
 
 然后在会话中让模型调用 `svg_validate`，记录：
 
@@ -245,7 +254,7 @@ Use svg_validate on:
 
 - 只做结构校验，不做完整 SVG 规范/CSS/引用校验；
 - 缺少 `width`/`height`、只有 `viewBox` 的 SVG 目前判为无效；
-- 未在真实 dsh 会话中验证（待补）；
+- 未让真实模型在 dsh 会话中调用工具（安装、Web 服务和无模型执行管线已验证）；
 - 未实现 SVG 渲染/预览卡片。
 
 未来工作：
@@ -269,6 +278,9 @@ Use svg_validate on:
 - [x] `dsh-plugin/README.md`
 - [x] `npm test` / `npm run build` 通过
 - [x] dsh `0.2.2-rc.5` patch overlay 加载验证（`[dsh-svg-validate] plugin loaded`）
+- [x] pnpm 本地安装、profile bundle 合成和 Web HTTP 200
+- [x] 两个 dsh-tools 版本的 8 类输入输出管线回归
+- [x] 无模型安装/执行演示日志
 - [ ] 真实 dsh 模型会话调用验证
-- [ ] 演示截图/日志
+- [ ] 真实模型会话截图/日志
 - [ ] 发布到 npm / dsh 插件市场（可选）

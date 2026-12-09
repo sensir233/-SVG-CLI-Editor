@@ -39,6 +39,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:pipeline": "npm run build && node scripts/verify-pipeline.mjs",
     "prepare": "npm run build"
   },
   "dependencies": {

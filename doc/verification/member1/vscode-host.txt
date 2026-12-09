@@ -1,0 +1,8 @@
+Command: npm run test:host
+Exit code: 0
+Isolated VSCode test profile: <TEMP>\svg-extension-test-qnKmKG
+PASS file decorations: svg, plain file, directory, .svg directory; contents unchanged
+PASS registered symbol provider: hierarchy, labels, source selection range
+PASS unsaved edits: new id and inserted element returned by host symbol query
+PASS incomplete XML: provider survives and recovers; numeric id entities decoded
+PASS Extension Host integration on VSCode 1.147.0

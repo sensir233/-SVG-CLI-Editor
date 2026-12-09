@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
+import { validateJsonSchemaValue } from "@deepseek-ai/dsh-tools";
 import { apply, inject, name } from "../src/index";
 
 describe("dsh plugin entry", () => {
+  it.each([
+    '<svg/>',
+    '<svg width="10"/>',
+    '<svg height="10"/>',
+    '<svg width="0" height="-1"/>',
+    '<svg width="bad" height="10"/>',
+    '<svg width="420px" height="220px"/>'
+  ])("returns lossless JSON matching the output schema for %s", async (source) => {
+    let registered: any;
+    apply({ tools: { register(tool: unknown) { registered = tool; } } } as never);
+
+    const args = { source };
+    const result = await registered.execute(args);
+
+    // The dsh pipeline rejects undefined object properties before schema/render.
+    expect(JSON.parse(JSON.stringify(result))).toStrictEqual(result);
+    expect(validateJsonSchemaValue(registered.output.schema, result)).toEqual([]);
+    expect(registered.output.render(args, result)[0].text).toMatch(
+      result.ok ? /^SVG is valid:/ : /^SVG is invalid: missing or invalid/
+    );
+  });
+
   it("registers the svg_validate tool", () => {
     let registered: any;
 

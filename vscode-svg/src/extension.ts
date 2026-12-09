@@ -9,7 +9,6 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerFileDecorationProvider(
       new SvgFileDecorationProvider()
     ),
-    outlineProvider,
     vscode.languages.registerDocumentSymbolProvider(
       { pattern: "**/*.svg" },
       outlineProvider,

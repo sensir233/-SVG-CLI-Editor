@@ -75,8 +75,8 @@ export function validateSvg(source: string): SvgValidationResult {
 
   return {
     ok: errors.length === 0,
-    width,
-    height,
+    ...(width === undefined ? {} : { width }),
+    ...(height === undefined ? {} : { height }),
     elements: elements.length,
     ids,
     errors

@@ -1,0 +1,39 @@
+
+> dsh-svg-validate@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 D:/course/高级软件/lab1/dsh-plugin
+
+ ✓ test/validateSvg.test.ts (7 tests) 6ms
+stdout | test/plugin.test.ts > dsh plugin entry > returns lossless JSON matching the output schema for <svg/>
+[dsh-svg-validate] plugin loaded
+
+stdout | test/plugin.test.ts > dsh plugin entry > returns lossless JSON matching the output schema for <svg width="10"/>
+[dsh-svg-validate] plugin loaded
+
+stdout | test/plugin.test.ts > dsh plugin entry > returns lossless JSON matching the output schema for <svg height="10"/>
+[dsh-svg-validate] plugin loaded
+
+stdout | test/plugin.test.ts > dsh plugin entry > returns lossless JSON matching the output schema for <svg width="0" height="-1"/>
+[dsh-svg-validate] plugin loaded
+
+stdout | test/plugin.test.ts > dsh plugin entry > returns lossless JSON matching the output schema for <svg width="bad" height="10"/>
+[dsh-svg-validate] plugin loaded
+
+stdout | test/plugin.test.ts > dsh plugin entry > returns lossless JSON matching the output schema for <svg width="420px" height="220px"/>
+[dsh-svg-validate] plugin loaded
+
+stdout | test/plugin.test.ts > dsh plugin entry > registers the svg_validate tool
+[dsh-svg-validate] plugin loaded
+
+stdout | test/plugin.test.ts > dsh plugin entry > executes through the registered definition
+[dsh-svg-validate] plugin loaded
+
+ ✓ test/plugin.test.ts (8 tests) 10ms
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  12:26:39
+   Duration  457ms (transform 46ms, setup 0ms, collect 108ms, tests 16ms, environment 0ms, prepare 196ms)
+

@@ -18,7 +18,8 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:host": "npm run compile && node scripts/test-host.cjs"
   },
   "devDependencies": {
     "@types/node": "^20.19.0",

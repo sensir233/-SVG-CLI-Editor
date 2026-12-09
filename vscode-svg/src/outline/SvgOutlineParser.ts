@@ -230,12 +230,28 @@ function readId(source: string, from: number, end: number): string | undefined {
 }
 
 function decodeXmlEntities(value: string): string {
-  return value
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&");
+  const named: Record<string, string> = {
+    quot: '"', apos: "'", lt: "<", gt: ">", amp: "&"
+  };
+
+  // Decode once: an escaped ampersand must not expose another entity.
+  return value.replace(/&(quot|apos|lt|gt|amp|#\d+|#x[0-9a-fA-F]+);/g,
+    (entity: string, reference: string) => {
+      if (!reference.startsWith("#")) {
+        return named[reference]!;
+      }
+
+      const codePoint = reference.startsWith("#x")
+        ? Number.parseInt(reference.slice(2), 16)
+        : Number(reference.slice(1));
+      const isXmlCharacter = codePoint === 9 || codePoint === 10 || codePoint === 13
+        || (codePoint >= 0x20 && codePoint <= 0xd7ff)
+        || (codePoint >= 0xe000 && codePoint <= 0xfffd)
+        || (codePoint >= 0x10000 && codePoint <= 0x10ffff);
+
+      // Preserve invalid/incomplete references while the user is editing.
+      return isXmlCharacter ? String.fromCodePoint(codePoint) : entity;
+    });
 }
 
 function skipWhitespace(source: string, from: number, end: number): number {

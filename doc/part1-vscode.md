@@ -11,7 +11,7 @@
 |---|---|---|
 | A.1 `.svg` 文件显示 `[]` | `FileDecorationProvider`，返回 `badge: "[]"`；先判断扩展名，再用 `workspace.fs.stat` 排除目录 | [`SvgFileDecorationProvider.ts`](../vscode-svg/src/fileDecoration/SvgFileDecorationProvider.ts) |
 | A.2 SVG 大纲 | `DocumentSymbolProvider` + 容错标签扫描器；节点带 `range` / `selectionRange` | [`SvgDocumentSymbolProvider.ts`](../vscode-svg/src/outline/SvgDocumentSymbolProvider.ts)、[`SvgOutlineParser.ts`](../vscode-svg/src/outline/SvgOutlineParser.ts) |
-| 编辑后刷新 | 监听 `workspace.onDidChangeTextDocument`，150ms debounce 后触发 `onDidChangeDocumentSymbols` | [`SvgDocumentSymbolProvider.ts`](../vscode-svg/src/outline/SvgDocumentSymbolProvider.ts) |
+| 编辑后刷新 | VSCode 根据文档内容变化重新请求符号；provider 每次解析 `document.getText()`，包括未保存文本 | [`SvgDocumentSymbolProvider.ts`](../vscode-svg/src/outline/SvgDocumentSymbolProvider.ts) |
 | 不完整 XML 不崩溃 | 解析器只做容错扫描；异常时 provider 返回 `[]` | [`SvgOutlineParser.ts`](../vscode-svg/src/outline/SvgOutlineParser.ts) |
 
 文件标记只是 UI 元数据：扩展没有重命名文件，也没有写文件内容。
@@ -32,7 +32,7 @@
 - 在 `activate()` 中注册 provider；
 - 对“这个文件要不要标记”给出 `FileDecoration`；
 - 对“这个 SVG 文档的元素树是什么”给出 `DocumentSymbol[]`；
-- 在文档变化时通知 VSCode 重新查询；
+- 每次查询都使用当前文档文本，避免返回过期缓存；
 - 不直接绘制 UI，不修改文件内容。
 
 ### 注册与调用过程
@@ -52,12 +52,12 @@ VSCode 打开/刷新 Outline
         └── 映射为 DocumentSymbol（range + selectionRange + children）
 
 用户编辑 SVG
-  └── workspace.onDidChangeTextDocument
-        └── debounce 后触发 provider.onDidChangeDocumentSymbols
-              └── VSCode 重新调用 provideDocumentSymbols
+  └── VSCode 文档模型发生变化
+        └── Outline 由宿主调度重新请求 provideDocumentSymbols
+              └── document.getText() 返回最新的未保存文本
 ```
 
-关键点：**VSCode 是调用方，插件是被调用方**。插件不控制 UI 生命周期，只提供数据和刷新信号；注册通过 `context.subscriptions` 自动释放。
+关键点：**VSCode 是调用方，插件是被调用方**。插件不控制 UI 生命周期，只提供数据；注册通过 `context.subscriptions` 自动释放。`DocumentSymbolProvider` 没有 `onDidChangeDocumentSymbols` 事件；原实现自行声明的事件不被宿主订阅，已移除。实际刷新由 VSCode 的 Outline 文档监听与调度负责。
 
 ---
 
@@ -106,10 +106,10 @@ DocumentSymbol { name, kind, range, selectionRange, children }（VSCode 协议�
 
 | Phase 1 模块 | 复用可能性 | 原因 |
 |---|---|---|
-| [`SvgDocumentReader`](../src/svg/SvgDocumentReader.ts) | 低 | 从文件读、做完整 SVG 校验、依赖 `ShapeFactory` 构造领域模型；不保留源码位置，也不能直接解析编辑器中的未保存文本 |
+| [`SvgDocumentReader`](../src/svg/SvgDocumentReader.ts) | 低 | 从文件读，对完整输入执行 Phase 1 支持子集的结构与属性校验，依赖 `ShapeFactory` 构造领域模型；不保留源码位置，也不能直接解析编辑器中的未保存文本 |
 | [`Shape`](../src/domain/Shape.ts) / [`SvgDocument`](../src/domain/SvgDocument.ts) | 低–中 | 大纲只需要 XML 标签层级；领域模型包含 fill/stroke/几何等额外语义；可复用 id/属性命名规则，但模型本身超出需求 |
 | [`ShapeVisitor`](../src/domain/ShapeVisitor.ts) / 遍历代码 | 低 | 遍历的是领域图形，不是任意 XML 元素；A.2 需要标签、属性和源码范围 |
-| `@xmldom/xmldom` | 低 | 能解析 XML，但不提供源码行列位置，无法生成 `DocumentSymbol.range` / `selectionRange` |
+| `@xmldom/xmldom` | 中 | 0.9.12 默认启用 locator，节点提供 `lineNumber` / `columnNumber`；可用于起始位置。仍需补齐元素结束偏移、标签名范围，以及编辑中不完整 XML 的恢复策略；不能说它没有位置信息 |
 | 测试用 SVG、id/属性解析思路 | 中 | 可复用示例文件、id 唯一性规则、错误输入样例 |
 
 ### 结论
@@ -127,26 +127,32 @@ A.2 没有直接复用 Phase 1 的 reader/model/visitor，而是实现了一个�
 
 ## 5. 验证清单
 
-- [ ] Explorer 中 `.svg` 文件显示 `[]`；
-- [ ] 非 SVG 文件、普通目录、名为 `*.svg` 的目录不显示；
-- [ ] 文件名和文件内容不变；
-- [ ] Outline 显示 `svg > g#flow > rect#start` 等嵌套层级；
-- [ ] 无 id 元素只显示标签名（如 `text`）；
-- [ ] 点击 `rect#start` 定位到源码；
-- [ ] 编辑 SVG 后 Outline 更新；
-- [ ] 不完整 XML 时 Outline 清空/部分显示，扩展不崩溃；
-- [x] `npm test` 通过（9 个用例）；
+- [x] Explorer 中 `.svg` 文件显示 `[]`；
+- [x] 非 SVG 文件、普通目录、名为 `*.svg` 的目录不显示；
+- [x] 文件名和文件内容不变（真实文件系统集成检查）；
+- [x] Outline 显示 `svg > g#flow > rect#start` 等嵌套层级；
+- [x] 无 id 元素只显示标签名（如 `text`）；
+- [x] 点击 `rect#start` 定位到源码第 4 行第 6 列，`circle#dot` 定位到第 7 行第 8 列；
+- [x] 未保存地修改 id 为 `edited` 并新增 `path#added`，Outline 自动更新；
+- [x] 不完整 XML 时 UI 保留 `svg > g`，恢复完整文本后正常显示；真实 Extension Host 符号检查也通过；
+- [x] `npm test` 通过（11 个用例，含数字实体和非法实体恢复）；
 - [x] `npm run compile` 通过；
-- [ ] VSCode 界面手工验证（Explorer badge、Outline 点击定位）；
-- [ ] 截图保存到 `vscode-svg/docs/images/`。
+- [x] VSCode 1.147.0 界面操作验证（Explorer badge、Outline 点击定位）；
+- [x] 截图保存到 `vscode-svg/docs/images/`。
+
+命令证据见 [Extension Host 集成检查](verification/member1/vscode-host.txt)。运行使用临时用户数据、临时扩展目录和 SVG 副本；没有更改用户原来的 VSCode 工作区。VSCode 1.85 和 macOS/Linux 仍未验证。
 
 ---
 
 ## 6. 截图
 
-需要提交两张：
+2026-11-25 在真实 Extension Development Host 捕获：
 
-1. `vscode-svg/docs/images/vscode-svg-badge.png`：Explorer 中 `demo.svg` 右侧 `[]`，普通文件和目录没有。
-2. `vscode-svg/docs/images/vscode-svg-outline.png`：Outline 嵌套树，选中 `rect#start` 后源码定位。
+1. [文件标记](../vscode-svg/docs/images/vscode-svg-badge.jpg)：Explorer 中 `demo.svg` 右侧 `[]`，`note.txt`、`sample.ts`、普通目录、`fake.svg` 目录无标记。
+2. [大纲定位](../vscode-svg/docs/images/vscode-svg-outline.jpg)：Outline 完整嵌套树，点击 `rect#start` 后状态栏为第 4 行第 6 列。
+3. [未保存编辑刷新](../vscode-svg/docs/images/vscode-svg-edit.jpg)：`rect#edited` 和 `path#added` 自动出现。
+4. [不完整 XML](../vscode-svg/docs/images/vscode-svg-incomplete.jpg)：输入 `<svg><g><rect`，Outline 保留可恢复的 `svg > g`，扩展未崩溃。
+
+演示工作区将 `*.svg` 关联到文本编辑器（`examples/.vscode/settings.json`）。本机默认的图像预览会在点击大纲时重新打开预览，因此演示与验收明确使用文本编辑器。
 
 截图步骤见 [`vscode-svg/README.md`](../vscode-svg/README.md#截图)。

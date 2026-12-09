@@ -6,27 +6,10 @@ import {
   type SvgOutlineNode
 } from "./SvgOutlineParser";
 
-const REFRESH_DELAY_MS = 150;
-
 export class SvgDocumentSymbolProvider
-  implements vscode.DocumentSymbolProvider, vscode.Disposable
+  implements vscode.DocumentSymbolProvider
 {
   private readonly parser = new SvgOutlineParser();
-  private readonly changeEmitter = new vscode.EventEmitter<void>();
-  private readonly disposables: vscode.Disposable[] = [];
-  private refreshTimer: NodeJS.Timeout | undefined;
-
-  public readonly onDidChangeDocumentSymbols = this.changeEmitter.event;
-
-  public constructor() {
-    this.disposables.push(
-      vscode.workspace.onDidChangeTextDocument((event) => {
-        if (isSvgDocument(event.document)) {
-          this.scheduleRefresh();
-        }
-      })
-    );
-  }
 
   public provideDocumentSymbols(
     document: vscode.TextDocument
@@ -45,29 +28,6 @@ export class SvgDocumentSymbolProvider
     }
   }
 
-  public dispose(): void {
-    if (this.refreshTimer !== undefined) {
-      clearTimeout(this.refreshTimer);
-      this.refreshTimer = undefined;
-    }
-
-    this.changeEmitter.dispose();
-
-    for (const disposable of this.disposables) {
-      disposable.dispose();
-    }
-  }
-
-  private scheduleRefresh(): void {
-    if (this.refreshTimer !== undefined) {
-      clearTimeout(this.refreshTimer);
-    }
-
-    this.refreshTimer = setTimeout(() => {
-      this.refreshTimer = undefined;
-      this.changeEmitter.fire();
-    }, REFRESH_DELAY_MS);
-  }
 }
 
 export function isSvgDocument(document: vscode.TextDocument): boolean {

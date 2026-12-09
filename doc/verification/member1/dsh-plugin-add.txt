@@ -1,0 +1,6 @@
+
+dependencies:
++ dsh-svg-validate link:<TEMP>/member1-finish-20261125-122152/dsh-plugin
+
+Already up to date
+Done in 400ms using pnpm v11.25.0

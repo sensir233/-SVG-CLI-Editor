@@ -1,0 +1,10 @@
+[dsh-svg-validate] plugin loaded
+PASS valid: SVG is valid: 420x220, 3 elements, ids: flow, start
+PASS missing both dimensions: SVG is invalid: missing or invalid width; missing or invalid height
+PASS missing height: SVG is invalid: missing or invalid height
+PASS missing width: SVG is invalid: missing or invalid width
+PASS nonpositive dimensions: SVG is invalid: missing or invalid width; missing or invalid height
+PASS invalid dimension: SVG is invalid: missing or invalid width
+PASS duplicate id: SVG is invalid: duplicate id: a
+PASS malformed XML: SVG is invalid: invalid XML: Reporting fatalError "end tag name contains invalid characters: "svg"" caused Error: end tag name contains invalid characters: "svg"
+PASS 8 cases through dsh prepare/dispatch/output validation/render (no model call)

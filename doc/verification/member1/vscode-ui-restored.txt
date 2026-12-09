@@ -1,0 +1,16 @@
+	0 window [Extension Development Host] SVG member1 verification — demo.svg Secondary Actions: Raise
+													238 tree item (selectable) .vscode ID: list_id_1_0
+													69 tree item (selectable) fake.svg ID: list_id_1_1
+													71 tree item (selectable) folder ID: list_id_1_2
+													73 tree item (selectable) demo.svg ID: list_id_1_3
+													75 tree item (selectable) note.txt ID: list_id_1_4
+													77 tree item (selectable) sample.ts ID: list_id_1_5
+													334 tree item (selectable) svg (namespace) ID: list_id_5_0
+													336 tree item (selectable) g#flow (namespace) ID: list_id_5_1
+													338 tree item (selectable) rect#start (object) ID: list_id_5_2
+													340 tree item (selectable) text#start-label (object) ID: list_id_5_3
+													342 tree item (selectable) g#nested (namespace) ID: list_id_5_4
+													251 tree item (selectable) circle#dot (object) ID: list_id_5_5
+													253 tree item (selectable) text (object) ID: list_id_5_6
+													290 group Ln 4, Col 6 ID: status.editor.selection
+														291 button Ln 4, Col 6
