@@ -9,7 +9,8 @@
     "postbuild": "node scripts/build-plugin-assets.mjs",
     "cli": "tsx src/main.ts",
     "test": "vitest run",
-    "metrics": "node scripts/metrics.mjs"
+    "metrics": "node scripts/metrics.mjs",
+    "verify:cli": "node scripts/verify-cli.mjs"
   },
   "engines": {
     "node": ">=20"

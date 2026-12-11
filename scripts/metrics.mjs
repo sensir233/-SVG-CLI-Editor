@@ -44,6 +44,23 @@ function cyclomatic(file, code) {
   return complexity;
 }
 
+function filePurpose(name, purpose) {
+  if (name.endsWith("/package.json")) return "包入口与贡献清单";
+  if (/\/CodePlugins\.ts$/.test(name)) return "方式 A 的插件集合与装配顺序";
+  if (/\/PluginLoader\.ts$/.test(name)) return "配置解析、模块加载、激活校验与原子注册";
+  if (/\/createEditor\.ts$/.test(name)) return "组装内置命令、形状和 CLI 会话";
+  if (/\/index\.ts$/.test(name)) return "插件的激活入口";
+  if (/Provider\.ts$/.test(name)) return "形状处理契约或创建、读写、显示实现";
+  if (/\/NodeDirectoryAccess\.ts$/.test(name)) return "Node 文件系统适配器";
+  if (/\/DirectoryAccess\.ts$/.test(name)) return "目录访问端口和条目数据";
+  if (/\/(?:BoxTypeLabel|ModifiedStar)\.ts$/.test(name)) return "树行标签实现";
+  if (/\/BoxAttributes\.ts$/.test(name)) return "复合图形的属性传播";
+  if (/\/BoxShape\.ts$/.test(name)) return "复合图形结构和部件不变量";
+  if (/Command\.ts$/.test(name) && !name.endsWith("/EditorCommand.ts")) return "对应命令的参数和执行语义";
+  if (name === "plugins.config.json") return "方式 B 的插件配置和顺序";
+  return purpose;
+}
+
 function report(revision) {
   const files = git("ls-tree", "-r", "--name-only", "-z", revision).split("\0").filter(Boolean);
   return {
@@ -53,7 +70,7 @@ function report(revision) {
       const [, category, purpose] = region;
       const source = git("show", `${revision}:${name}`);
       const lines = source.match(/[^\n]*\n|[^\n]+$/g)?.length ?? 0;
-      return [{ name, category, purpose, lines, complexity: name.endsWith(".json") ? 0 : cyclomatic(name, source) }];
+      return [{ name, category, purpose: filePurpose(name, purpose), lines, complexity: name.endsWith(".json") ? 0 : cyclomatic(name, source) }];
     }),
     vscode: files.filter((name) => name.startsWith("vscode-svg/")).length
   };

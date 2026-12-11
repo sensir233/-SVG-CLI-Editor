@@ -1,5 +1,149 @@
 # SVG 命令行编辑器架构
 github地址：https://github.com/sensir233/-SVG-CLI-Editor.git
+
+## Lab1 Phase 2 · CLI 插件式重构
+
+CLI 以小组的 `p2` 分支为集成基线。第一部分的安装、职责分析和复用评估见 [VS Code A.3](part1-vscode.md)，文件标记、大纲定位和异常输入的截图及运行记录见 [成员一验证记录](member1-verification.md)。第三部分仍在本仓库，见 [dsh 插件说明](part3-dsh.md)。
+
+### 启动与装配
+
+```bash
+npm ci
+npm run build
+node dist/main.js
+node dist/main.js --config dist/plugins.config.json
+node dist/main.js --no-plugins
+```
+
+源码入口也支持 `node --import tsx src/main.ts` 与 `node --import tsx src/main.ts --config plugins.config.json`。这两条命令可以直接在 PowerShell 中运行。构建会把插件清单复制到 `dist/plugins/` 并生成对应运行目录的配置。日常修改仓库根目录的 [plugins.config.json](../plugins.config.json)。
+
+- **方式 A · 代码装配**。在 [CodePlugins.ts](../src/host/CodePlugins.ts) 导入插件实例，把实例和清单路径交给 `packagedPlugin`，再将返回值加入 `codePlugins`。装配项可传入 `options`。
+- **方式 B · 配置装配**。在 `plugins` 数组加入例如 `{ "module": "./src/plugins/shape-box", "options": { "fill": "#f5a623" } }`。可以使用包名或相对路径。包名按 Node ESM 规则从配置位置解析。相对路径以配置文件所在目录为基准，可指向入口文件或带 `package.json` 的目录。目录以 `main` 为入口，缺省为 `./index.js`。
+- 插件按各自数组顺序加载。配置项的 `enabled: false` 跳过模块解析、求值和注册。`options` 原样交给默认导出实例的同步 `activate(context, options)`。`box` 的 `fill` 配置是新建框的默认色，缺省为 `#4a90d9`。
+- `--config` 选择配置中的可选插件，`--no-plugins` 只装配 Phase 1 命令与六种图形。两种方式都使用 [PluginLoader](../src/host/PluginLoader.ts) 的暂存与校验流程。
+
+每个插件的 `package.json` 可声明 `contributes.shapes`、`commands`、`decorators` 和 `attributes` 四类注册名。缺省类别为空。加载器在激活后比较类别和名称集合，再一次性发布注册。错误输出和回滚顺序见 [ADR 0004](adr/0004-plugin-loading.md)。
+
+### 扩展点清单
+
+| 接口 | 职责及调用位置 | 实现 | 缺省行为 | 违反契约时的行为 |
+| --- | --- | --- | --- | --- |
+| [`ShapeProvider`](../src/application/extensions/ShapeProvider.ts) | [`ShapeFactory.create`、`createFromSvg`、`capture`、`restore`、`toSvg`](../src/application/ShapeFactory.ts) 分发图形的构造、读取、快照和写出。[`TreeFormatter.format`](../src/application/TreeFormatter.ts) 与 [`ShowFormatter.format`](../src/application/ShowFormatter.ts) 调用 `summary`、`details`。 | [内置六种](../src/plugins/builtin-shapes/index.ts) 与 [`BoxProvider`](../src/plugins/shape-box/BoxProvider.ts)。 | `create box` 报 `error: unknown shape type: box (is the plugin loaded?)`。带标记的 SVG 分组仍可作为普通 `g` 读入。 | 非法注册会使激活失败。返回图形的类型、ID 或容器能力不匹配时报 `error: invalid shape returned by provider: <name>`。插件读取错误会拒绝整份候选文档。 |
+| [`Command`](../src/application/EditorCommand.ts) | [`EditorSession.execute`](../src/application/EditorSession.ts) 经 [`CommandRegistry.resolve`](../src/application/CommandRegistry.ts) 分发。[`HelpCommand.execute`](../src/application/commands/HelpCommand.ts) 使用注册对象的用法和描述。 | [Phase 1 命令装配](../src/host/createEditor.ts)、[`StatsCommand`](../src/plugins/stats/StatsCommand.ts)、[`DirCommand`](../src/plugins/dir/DirCommand.ts)。 | 禁用的命令从帮助移除，调用时报 `error: unknown command: <name>`。 | 缺少必要方法或命令分类非法会拒绝激活。参数错误由命令给出 `error: usage: ...`，命令异常由 CLI 显示并继续读取下一行。 |
+| [`TreeDecorator`](../src/application/extensions/TreeDecorator.ts) | [`TreeFormatter.format`](../src/application/TreeFormatter.ts) 调用每个实例的 `prepare`，按注册顺序为根、容器和叶子行追加后缀。 | [`BoxTypeLabel`](../src/plugins/shape-box/BoxTypeLabel.ts) 与 [`ModifiedStar`](../src/plugins/modified-star/ModifiedStar.ts)。 | 无装饰器时直接输出 Phase 1 的树行。单个装饰器返回空值时跳过该行的后缀。 | 注册缺少 `prepare` 时拒绝插件。渲染回调抛错时本次 `tree` 输出 `error: <原因>`，CLI 仍可执行后续命令。 |
+| [`AttributeHandler`](../src/application/extensions/AttributeHandler.ts) | [`SetAttributeCommand.execute`](../src/application/commands/SetAttributeCommand.ts) 定位图形，[`AttributeHandlers.apply`](../src/application/extensions/AttributeHandlers.ts) 查询并执行处理器。 | [`BoxAttributes`](../src/plugins/shape-box/BoxAttributes.ts) 处理 `fill`、`label`。 | 没有处理器命中时调用图形的 Phase 1 白名单，未知属性报 `error: unknown attribute: <attr>`。 | 重复命中报 `error: conflicting attribute handlers for <type>#<id>.<attr>: <names>`。处理器抛错时恢复快照并保持历史，CLI 输出原错误。 |
+
+### 命令与文件访问
+
+`stats` 在当前画布中按深度优先和子节点顺序遍历。叶子按类型首次出现的顺序展示，容器只计入 `containers`，SVG 根不参与统计。空画布输出 `(total 0, containers 0)`。
+
+`dir` 是 Adapter 的客户端。它依赖 [`DirectoryAccess`](../src/plugins/dir/DirectoryAccess.ts) 这一目标接口，生产装配注入 [`NodeDirectoryAccess`](../src/plugins/dir/NodeDirectoryAccess.ts)。适配器把 Node 的 `process.cwd()` 与 `fs.readdirSync` 及其 `Dirent` 映射到命令需要的目录路径和条目。测试注入同一接口的替身。真实适配器使用进程工作目录，不受 `read`、`save` 所用 SVG 路径影响。
+
+`dir` 只列直接子项，按目录和文件分组，各组按名称的 JavaScript 字符串顺序升序排列。隐藏项保留，排除 `.` 和 `..`。符号链接和其他特殊条目在文件组显示为 `[FILE]`，不跟随链接。目录为空时输出 `(empty directory)`。读取失败输出 `error: cannot read directory: <path>`。该命令在画布初始化前即可执行，也不影响编辑历史或保存点。
+
+### 重构前后的模块依赖
+
+重构前（`final`）
+
+```plantuml
+@startuml
+component "main.ts" as Main
+component "CLI / EditorSession" as Session
+component "CommandRegistry" as Commands
+component "ShapeFactory\n内置形状分派" as Factory
+component "Tree / Show / Snapshot / SVG 访问者" as Visitors
+component "具体图形与 SvgDocument" as Model
+Main --> Session
+Main --> Commands
+Main --> Factory
+Session --> Commands
+Session --> Factory
+Session --> Visitors
+Factory --> Model
+Visitors --> Model
+@enduml
+```
+
+重构后（第二部分）
+
+```plantuml
+@startuml
+component "main.ts / CodePlugins / PluginLoader" as Host
+component "内核公开契约\nShapeProvider · Command\nTreeDecorator · AttributeHandler" as API
+component "ExtensionRegistry" as Registry
+component "命令、图形工厂、树渲染与 SVG 适配" as Core
+component "内置图形 / stats / dir / box / modified-star" as Plugins
+component "Shape / GroupShape / SvgDocument" as Domain
+Host --> Plugins : 实例化
+Host --> Registry : 校验后发布
+Core --> Registry : 按接口调用
+Registry --> API
+Plugins ..> API : 实现
+Core --> Domain
+Plugins --> Domain : 使用公开模型
+@enduml
+```
+
+### ADR
+
+- [0001 · 属性处理器与撤销事务](adr/0001-attribute-transactions.md)
+- [0002 · box 部件不变量与 SVG 降级](adr/0002-box-roundtrip.md)
+- [0003 · 树标签的保存点语义和显示顺序](adr/0003-tree-dirty.md)
+- [0004 · 插件清单校验与注册回滚](adr/0004-plugin-loading.md)
+
+### 验收和过程记录
+
+```bash
+npm test
+npm run build
+npm run verify:cli
+node scripts/verify-cli.mjs --compiled
+node scripts/metrics.mjs final 4f085e3
+```
+
+测试覆盖加载器的缺失模块、无默认导出、清单不匹配、激活异常、重复注册与回滚。[`dir`](../tests/plugins/dir.test.ts) 同时用测试替身和临时目录验证。[`box`](../tests/plugins/box.test.ts)、[属性事务](../tests/plugins/attributeHandlers.test.ts)、[`stats`](../tests/plugins/stats.test.ts) 和 [`modified-star`](../tests/plugins/modifiedStar.test.ts) 可以分别运行。
+
+[会话输入](transcript) 只含命令和注释。[预期输出](transcript/expected) 单独存放，以 JSON 保存标准输出中的换行和末尾提示符空格。回放用相同的输入、插件顺序和工作目录逐字节比较终端输出及保存的 SVG。基础会话在无可选插件时另外与 `final` 对照。目录命令在固定目录中回放，生成的 SVG 存在目录之外，标准输出由脚本捕获。
+
+| 会话 | 比较对象 | 标准输出 SHA-256 前 12 位 |
+| --- | --- | --- |
+| Phase 1 §6 基础会话 | A、B、`final` | `ec5fb26d4304` |
+| Phase 1 §6.1 版本 A | A、B、`final` | `da3026e285be` |
+| Phase 1 §6.1 版本 B | A、B | `dffa9c59a49a` |
+| `stats` 与 `dir` | A、B | `deae8fa6500f` |
+
+| 过程节点 | 提交与证据 |
+| --- | --- |
+| 框架可扩展 | `f01110b` 提供四个扩展点。首份 [指标](../docs/metrics/framework.md) 随后落库。 |
+| 命令插件 | `c4e9d89` 接入两个独立命令插件及目录访问适配器。 |
+| `box` 方式 A | `58e03bc` 新增 `src/plugins/shape-box/`，已有运行源码中只有 `src/host/CodePlugins.ts` 修改。 |
+| `box` 方式 B | `ea3c3b9` 新增同一插件和两个验收测试，已有文件仅修改 `plugins.config.json`。 |
+| 标签 | `60f4585` 将独立的 `modified-star` 接入两种装配，与 `(box)` 并存。 |
+| 收尾 | [CLI 重构指标](../docs/metrics/README.md) 以 `final` 和完成运行代码的提交比较。小组发布后可用 `node scripts/metrics.mjs final refs/tags/p2` 从 Git 重新生成。 |
+
+撤销和重做的回显沿用 `final` 的 `undo complete` 与 `redo complete`。示范会话通过后续 `tree` 和读回核对实际状态。
+
+两个 `box` 证明提交均基于 `c4e9d89`，且已合入同一开发历史。复现时检查完整文件清单，再检查排除新插件目录后的差异。
+
+```bash
+git diff --name-status 58e03bc^ 58e03bc
+git diff --name-status ea3c3b9^ ea3c3b9
+git diff 58e03bc^ 58e03bc -- src/application src/domain src/cli src/svg src/host/PluginLoader.ts src/plugins ':(exclude)src/plugins/shape-box'
+git diff ea3c3b9^ ea3c3b9 -- src/application src/domain src/cli src/svg src/host src/plugins ':(exclude)src/plugins/shape-box'
+git diff 60f4585^ 60f4585 -- src/application src/domain src/cli src/svg src/host/PluginLoader.ts src/plugins ':(exclude)src/plugins/modified-star'
+rg -n 'import|require|switch' src/host/PluginLoader.ts
+```
+
+三个限定路径的 diff 均为空。加载器只导入通用模块解析工具和扩展注册表，并按解析后的 URL 动态导入插件。两笔 `box` 提交均无依赖或构建元数据变化。
+
+### AI 协作检查
+
+- 首轮 Phase 1 回归发现，读取器先解析子节点时把 `<text><tspan>` 的错误改成了 `unknown SVG element`。将容器能力纳入提供器契约，在递归前检查叶子，恢复原错误并保留原断言。
+- 查验了原快照路径恢复普通 `g` 的行为。快照改为保存独立的图形类型名和只读数据，通过原提供器恢复。增加了部分修改后抛错、已有 redo 历史、同属性多命中和复合属性一次撤销的实测。
+- 在 PowerShell 复验时，`npm.ps1` 消费了透传参数中的 `--`，使配置分支收不到 `--config`。验收脚本改为直接按参数数组调用 Node，并从固定目录捕获原始 stdout 字节。
+
+## Phase 1 历史文档
+
 ## 1. 当前阶段与边界
 
 当前已完成 Lab1 Phase 6，Phase 1 要求的全部 CLI 命令已实现。仓库支持领域图形、组合/层级操作、Memento/undo-redo、SVG read/save、canvas 和 tree/show；只剩 `box` 插件与最终验收阶段。
