@@ -5,7 +5,7 @@ import { DocumentSnapshotter } from "../../src/application/history/DocumentSnaps
 import type { CommandContext } from "../../src/application/CommandContext.js";
 import { CommandResult } from "../../src/application/CommandResult.js";
 import type { EditorCommand } from "../../src/application/EditorCommand.js";
-import { ShapeFactory } from "../../src/application/ShapeFactory.js";
+import { createTestEditor } from "./TestEditor.js";
 import { CircleShape } from "../../src/domain/shapes/CircleShape.js";
 import { GroupShape } from "../../src/domain/shapes/GroupShape.js";
 import { RectShape } from "../../src/domain/shapes/RectShape.js";
@@ -481,7 +481,7 @@ describe("mid-command rollback", () => {
     editor.execute("create", "rect", "rect", "10", "20", "30", "40");
     const document = editor.document;
     const session = editor.createSession(
-      new FailingCaptureSnapshotter(new ShapeFactory())
+      new FailingCaptureSnapshotter(createTestEditor().shapes)
     );
     session.setDocument(document);
 
@@ -498,7 +498,7 @@ describe("mid-command rollback", () => {
     editor.execute("create", "rect", "rect", "10", "20", "30", "40");
     const document = editor.document;
     const session = editor.createSession(
-      new FailingAfterCaptureSnapshotter(new ShapeFactory())
+      new FailingAfterCaptureSnapshotter(createTestEditor().shapes)
     );
     session.setDocument(document);
 

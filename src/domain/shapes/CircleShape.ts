@@ -3,6 +3,7 @@ import type { ShapeVisitor } from "../ShapeVisitor.js";
 import { StyledShape } from "./StyledShape.js";
 
 export class CircleShape extends StyledShape {
+  public readonly kind: string = "circle";
   private _cx: number;
   private _cy: number;
   private _r: number;

@@ -1,0 +1,17 @@
+export { SvgAttributes } from "./extensions/SvgAttributes.js";
+export { ApplicationError } from "./ApplicationError.js";
+export { CommandArguments } from "./CommandArguments.js";
+export { CommandResult } from "./CommandResult.js";
+export type { CommandContext } from "./CommandContext.js";
+export type { Command } from "./EditorCommand.js";
+export type { AttributeHandler } from "./extensions/AttributeHandler.js";
+export type { Plugin, PluginContext } from "./extensions/Plugin.js";
+export type { ShapeInput, ShapeProvider, ShapeState } from "./extensions/ShapeProvider.js";
+export type { TreeDecorationContext, TreeDecorator } from "./extensions/TreeDecorator.js";
+export type { DocumentSnapshot } from "./history/DocumentSnapshot.js";
+export type { ShapeSnapshot } from "./history/ShapeSnapshot.js";
+export { DomainError } from "../domain/DomainError.js";
+export { Shape } from "../domain/Shape.js";
+export { GroupShape } from "../domain/shapes/GroupShape.js";
+export { RectShape } from "../domain/shapes/RectShape.js";
+export { TextShape } from "../domain/shapes/TextShape.js";

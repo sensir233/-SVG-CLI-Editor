@@ -222,6 +222,9 @@ export class SvgDocument {
       : this._rootChildren.length - rootMembers;
 
     this.assertInsertionTarget(insertionParent, insertionIndex);
+    for (const member of orderedMembers) {
+      this.getParent(member)?.assertCanRemoveChild(member);
+    }
     const group = new GroupShape(newGroupId);
     group.bindDocumentToken(this.#structureToken);
 
@@ -240,6 +243,7 @@ export class SvgDocument {
 
   public ungroupShape(groupId: string): GroupShape {
     const group = this.requireGroup(groupId);
+    group.assertCanUngroup();
     const parent = this.getParent(group);
 
     if (parent === null) {
@@ -253,6 +257,7 @@ export class SvgDocument {
     const children = [...group.children];
 
     for (const child of children) {
+      group.assertCanRemoveChild(child);
       if (this._parentsById.get(child.id) !== group) {
         throw new DomainError(
           "INVALID_PARENT",

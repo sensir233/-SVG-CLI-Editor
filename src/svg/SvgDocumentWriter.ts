@@ -8,10 +8,17 @@ import {
 import { basename, dirname, join } from "node:path";
 import { ApplicationError } from "../application/ApplicationError.js";
 import type { DocumentWriter } from "../application/io/DocumentWriter.js";
+import type { ShapeFactory } from "../application/ShapeFactory.js";
 import type { SvgDocument } from "../domain/SvgDocument.js";
 import { SvgShapeSerializer } from "./SvgShapeSerializer.js";
 
 export class SvgDocumentWriter implements DocumentWriter {
+  private readonly serializer: SvgShapeSerializer;
+
+  public constructor(shapes: ShapeFactory) {
+    this.serializer = new SvgShapeSerializer(shapes);
+  }
+
   public write(document: SvgDocument, path: string): void {
     const xml = this.serialize(document);
     const temporaryPath = this.temporaryPath(path);
@@ -38,7 +45,7 @@ export class SvgDocumentWriter implements DocumentWriter {
     ];
 
     for (const shape of document.rootChildren) {
-      lines.push(new SvgShapeSerializer(1).serialize(shape));
+      lines.push(this.serializer.serialize(shape, 1));
     }
 
     lines.push("</svg>");

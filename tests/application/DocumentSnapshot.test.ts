@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DocumentSnapshot } from "../../src/application/history/DocumentSnapshot.js";
 import { DocumentSnapshotter } from "../../src/application/history/DocumentSnapshotter.js";
 import type { ShapeSnapshot } from "../../src/application/history/ShapeSnapshot.js";
-import { ShapeFactory } from "../../src/application/ShapeFactory.js";
+import { createTestEditor } from "./TestEditor.js";
 import { CircleShape } from "../../src/domain/shapes/CircleShape.js";
 import { EllipseShape } from "../../src/domain/shapes/EllipseShape.js";
 import { GroupShape } from "../../src/domain/shapes/GroupShape.js";
@@ -23,7 +23,7 @@ describe("DocumentSnapshot", () => {
     document.addShape(circle);
     document.addShape(rect, group);
     document.addShape(text, group);
-    const snapshotter = new DocumentSnapshotter(new ShapeFactory());
+    const snapshotter = new DocumentSnapshotter(createTestEditor().shapes);
 
     const snapshot = snapshotter.capture(document);
     const serialized = JSON.stringify(snapshot);
@@ -63,7 +63,7 @@ describe("DocumentSnapshot", () => {
     document.addShape(inner, outer);
     document.addShape(rect, inner);
     document.addShape(text, inner);
-    const snapshotter = new DocumentSnapshotter(new ShapeFactory());
+    const snapshotter = new DocumentSnapshotter(createTestEditor().shapes);
     const snapshot = snapshotter.capture(document);
 
     const restored = snapshotter.restore(snapshot);
@@ -150,7 +150,7 @@ describe("DocumentSnapshot", () => {
   it("keeps snapshots independent when the same document is restored twice", () => {
     const document = new SvgDocument(100, 100);
     document.addShape(new RectShape("rect", 1, 2, 3, 4, "red"));
-    const snapshotter = new DocumentSnapshotter(new ShapeFactory());
+    const snapshotter = new DocumentSnapshotter(createTestEditor().shapes);
     const snapshot = snapshotter.capture(document);
     const first = snapshotter.restore(snapshot);
     const second = snapshotter.restore(snapshot);

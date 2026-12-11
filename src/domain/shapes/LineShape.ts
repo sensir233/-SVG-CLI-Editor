@@ -3,6 +3,7 @@ import type { ShapeVisitor } from "../ShapeVisitor.js";
 import { StyledShape } from "./StyledShape.js";
 
 export class LineShape extends StyledShape {
+  public readonly kind: string = "line";
   private _x1: number;
   private _y1: number;
   private _x2: number;

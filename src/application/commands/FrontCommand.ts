@@ -2,7 +2,6 @@ import { CommandArguments } from "../CommandArguments.js";
 import type { CommandContext } from "../CommandContext.js";
 import { CommandResult } from "../CommandResult.js";
 import type { EditorCommand } from "../EditorCommand.js";
-import { ShapeTypeNameVisitor } from "../ShapeTypeNameVisitor.js";
 
 export class FrontCommand implements EditorCommand {
   public readonly name = "front";
@@ -19,7 +18,7 @@ export class FrontCommand implements EditorCommand {
     const id = commandArguments.required(0);
     const shape = context.requireShape(id);
     context.requireDocument().bringToFront(id);
-    const typeName = shape.accept(new ShapeTypeNameVisitor());
+    const typeName = shape.kind;
     return new CommandResult(`${typeName}#${id} moved to front`);
   }
 }

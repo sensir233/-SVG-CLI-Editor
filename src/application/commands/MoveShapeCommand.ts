@@ -2,7 +2,6 @@ import { CommandArguments } from "../CommandArguments.js";
 import type { CommandContext } from "../CommandContext.js";
 import { CommandResult } from "../CommandResult.js";
 import type { EditorCommand } from "../EditorCommand.js";
-import { ShapeTypeNameVisitor } from "../ShapeTypeNameVisitor.js";
 
 export class MoveShapeCommand implements EditorCommand {
   public readonly name = "move";
@@ -21,7 +20,7 @@ export class MoveShapeCommand implements EditorCommand {
     const dy = commandArguments.finiteNumber(2, "dy");
     const shape = context.requireShape(id);
     shape.move(dx, dy);
-    const typeName = shape.accept(new ShapeTypeNameVisitor());
+    const typeName = shape.kind;
     return new CommandResult(`${typeName}#${id} moved by (${dx},${dy})`);
   }
 }
