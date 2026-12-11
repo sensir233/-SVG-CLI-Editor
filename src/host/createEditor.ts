@@ -28,8 +28,7 @@ import { DocumentSnapshotter } from "../application/history/DocumentSnapshotter.
 import { SvgDocumentReader } from "../svg/SvgDocumentReader.js";
 import { SvgDocumentWriter } from "../svg/SvgDocumentWriter.js";
 import builtinShapes from "../plugins/builtin-shapes/index.js";
-import builtinShapeManifest from "../plugins/builtin-shapes/package.json" with { type: "json" };
-import { PluginLoader } from "./PluginLoader.js";
+import { packagedPlugin, PluginLoader } from "./PluginLoader.js";
 
 export function createEditor(print: (message: string) => void) {
   const extensions = new ExtensionRegistry();
@@ -59,7 +58,7 @@ export function createEditor(print: (message: string) => void) {
     new HelpCommand(registry)
   ];
 
-  loader.activateCode({ manifest: builtinShapeManifest, implementation: builtinShapes });
+  loader.activateCode(packagedPlugin(builtinShapes, new URL("../plugins/builtin-shapes/package.json", import.meta.url)));
   loader.activateCode({
     manifest: { name: "builtin-commands", contributes: { commands: commands.map(({ name }) => name) } },
     implementation: {

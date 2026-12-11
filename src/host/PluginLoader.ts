@@ -27,6 +27,10 @@ export interface CodePlugin {
   readonly options?: unknown;
 }
 
+export function packagedPlugin(implementation: Plugin, manifestUrl: URL): CodePlugin {
+  return { implementation, manifest: JSON.parse(readFileSync(manifestUrl, "utf8")) as unknown };
+}
+
 class DuplicateRegistration extends Error {
   public constructor(category: ContributionCategory, name: string) {
     super(`duplicate registration: ${category}/${name}`);
