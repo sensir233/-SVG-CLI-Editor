@@ -1,0 +1,11 @@
+init 800 600
+create box n1 120 100 160 60 "开始"
+tree
+save member5-demo.svg
+tree
+set n1 label "完成"
+tree
+undo
+tree
+redo
+tree n1

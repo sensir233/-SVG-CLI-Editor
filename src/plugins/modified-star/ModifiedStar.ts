@@ -1,5 +1,5 @@
 import type {
-  Shape, ShapeSnapshot, TreeDecorationContext, TreeDecorator
+  DocumentSnapshot, Shape, ShapeSnapshot, TreeDecorationContext, TreeDecorator
 } from "../../application/plugin-api.js";
 
 interface Row {
@@ -10,44 +10,47 @@ interface Row {
 
 export class ModifiedStar implements TreeDecorator {
   public readonly name = "modified-star";
+  private savedDocument: DocumentSnapshot | undefined;
+  private readonly savedRows = new Map<string, Row>();
   private modifiedIds = new Set<string>();
-  private rootModified = false;
 
   public prepare({ current, saved }: TreeDecorationContext): (shape: Shape | null) => string | undefined {
-    const savedRows = new Map<string, Row>();
-    this.visit(saved?.rootChildren ?? [], null, (row) => {
-      savedRows.set(row.node.id, row);
-      return false;
-    });
+    // A successful save or read supplies a new immutable snapshot. Undo/redo reuse it.
+    if (this.savedDocument !== saved) {
+      this.savedRows.clear();
+      this.indexSaved(saved?.rootChildren ?? [], null);
+      this.savedDocument = saved;
+    }
 
+    // Keep previously prepared render callbacks independent of later renders.
     this.modifiedIds = new Set<string>();
-    const descendantModified = this.visit(current.rootChildren, null, (row, childModified) => {
-      if (childModified || this.differs(row, savedRows.get(row.node.id))) {
-        this.modifiedIds.add(row.node.id);
-        return true;
-      }
-      return false;
-    });
-    this.rootModified = saved === undefined || descendantModified ||
+    this.markChanges(current.rootChildren, null);
+    const ids = this.modifiedIds;
+    const rootModified = saved === undefined || ids.size > 0 ||
       saved.width !== current.width || saved.height !== current.height ||
       !this.sameChildOrder(current.rootChildren, saved.rootChildren);
 
-    const ids = this.modifiedIds;
-    const root = this.rootModified;
-    return (shape) => (shape === null ? root : ids.has(shape.id)) ? "*" : undefined;
+    return (shape) => {
+      const modified = shape === null ? rootModified : ids.has(shape.id);
+      return modified ? "*" : undefined;
+    };
   }
 
-  private visit(
-    nodes: readonly ShapeSnapshot[],
-    parentId: string | null,
-    mark: (row: Row, childModified: boolean) => boolean
-  ): boolean {
-    let modified = false;
+  private indexSaved(nodes: readonly ShapeSnapshot[], parentId: string | null): void {
     nodes.forEach((node, index) => {
-      const childModified = this.visit(node.children, node.id, mark);
-      modified = mark({ node, parentId, index }, childModified) || modified;
+      this.savedRows.set(node.id, { node, parentId, index });
+      this.indexSaved(node.children, node.id);
     });
-    return modified;
+  }
+
+  private markChanges(nodes: readonly ShapeSnapshot[], parentId: string | null): void {
+    nodes.forEach((node, index) => {
+      this.markChanges(node.children, node.id);
+      const childModified = node.children.some(child => this.modifiedIds.has(child.id));
+      if (childModified || this.differs({ node, parentId, index }, this.savedRows.get(node.id))) {
+        this.modifiedIds.add(node.id);
+      }
+    });
   }
 
   private differs(current: Row, saved: Row | undefined): boolean {
