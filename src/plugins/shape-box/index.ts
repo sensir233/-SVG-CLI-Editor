@@ -4,6 +4,8 @@ import { BoxAttributes } from "./BoxAttributes.js";
 import { BoxProvider } from "./BoxProvider.js";
 import { BoxTypeLabel } from "./BoxTypeLabel.js";
 
+export { BOX_KIND, BoxShape } from "./BoxShape.js";
+
 class BoxPlugin implements Plugin {
   public activate(context: PluginContext, options?: unknown): void {
     let fill: string | undefined;

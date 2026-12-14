@@ -1,8 +1,10 @@
 import { DomainError, GroupShape, RectShape, TextShape } from "../../application/plugin-api.js";
 import type { Shape } from "../../application/plugin-api.js";
 
+export const BOX_KIND = "box";
+
 export class BoxShape extends GroupShape {
-  public override readonly kind = "box";
+  public override readonly kind = BOX_KIND;
   private readonly frame: RectShape;
   private readonly label: TextShape;
 
@@ -17,8 +19,16 @@ export class BoxShape extends GroupShape {
   public constructor(id: string, children: readonly Shape[], fill?: string, stroke?: string, strokeWidth?: number) {
     super(id, fill, stroke, strokeWidth);
 
-    const frame = children.find((child) => child.id === BoxShape.frameId(id));
-    const label = children.find((child) => child.id === BoxShape.labelId(id));
+    // A provider may also restore a detached snapshot, without the SVG reader's ID check.
+    const direct = new Map<string, Shape>();
+    for (const child of children) {
+      if (child.id === id || direct.has(child.id)) {
+        throw new DomainError("DUPLICATE_ID", `id already exists: ${child.id}`);
+      }
+      direct.set(child.id, child);
+    }
+    const frame = direct.get(BoxShape.frameId(id));
+    const label = direct.get(BoxShape.labelId(id));
     if (!(frame instanceof RectShape) || !(label instanceof TextShape)) {
       throw new DomainError("INVALID_STRUCTURE_OPERATION",
         `invalid box ${id}: expected direct rect#${BoxShape.frameId(id)} and text#${BoxShape.labelId(id)}`);

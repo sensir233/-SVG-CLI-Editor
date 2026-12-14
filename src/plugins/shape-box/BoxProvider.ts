@@ -1,9 +1,9 @@
 import { ApplicationError, CommandArguments, RectShape, SvgAttributes, TextShape } from "../../application/plugin-api.js";
 import type { Shape, ShapeInput, ShapeProvider, ShapeState } from "../../application/plugin-api.js";
-import { BoxShape } from "./BoxShape.js";
+import { BOX_KIND, BoxShape } from "./BoxShape.js";
 
 export class BoxProvider implements ShapeProvider {
-  public readonly name = "box";
+  public readonly name = BOX_KIND;
   public readonly svgTag = "g";
   public readonly isContainer = true;
 
