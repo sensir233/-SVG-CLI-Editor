@@ -150,6 +150,52 @@ describe("PluginLoader", () => {
     expect(editor.session.execute("tree", []).message).toBe("svg (800x600)");
   });
 
+  it("isolates a renamed contribution across categories and continues with the next package", async () => {
+    const root = fixturePath();
+    plugin(root, "first", "first", { commands: ["first"] }, activate(commandCode("first")));
+    plugin(root, "bad", "bad", { commands: ["renamed"], decorators: ["tag"] }, activate(`
+      context.register("decorators", { name: "tag", prepare() { return () => "leak"; } });
+      const item = { name: "original", usage: "", description: "", category: "readOnly", execute() {} };
+      context.register("commands", item);
+      item.name = "renamed";
+    `));
+    plugin(root, "last", "last", { commands: ["last"], decorators: ["tag"] }, activate(commandCode("last") + `
+      context.register("decorators", { name: "tag", prepare() { return () => "ok"; } });
+    `));
+    const path = join(root, "config.json");
+    write(path, JSON.stringify({ plugins: ["./first", "./bad", "./last"].map(module => ({ module })) }));
+    const log: string[] = [];
+    const { loader, session } = createEditor(message => log.push(message));
+    await loader.loadConfig(path);
+    expect(log).toEqual(["error: plugin failed to activate: bad (registration name changed: commands/original)"]);
+    expect(session.execute("first", []).message).toBe("first");
+    expect(session.execute("last", []).message).toBe("last");
+    for (const name of ["original", "renamed"]) expect(() => session.execute(name, [])).toThrow("unknown command");
+    session.execute("init", []);
+    expect(session.execute("tree", []).message).toBe("svg (800x600) ok");
+  });
+
+  it("keeps published metadata and methods stable and closes the activation context", () => {
+    const log: string[] = [];
+    const { loader, session } = createEditor(message => log.push(message));
+    const item = { ...command("stable") };
+    let late: PluginContext | undefined;
+    expect(loader.activateCode({
+      manifest: { name: "stable", contributes: { commands: ["stable"] } },
+      implementation: { activate(context) {
+        context.register("commands", item);
+        late = context;
+      } }
+    })).toBe(true);
+    item.name = "help";
+    item.execute = () => new CommandResult("unexpected");
+    late?.register("commands", command("late"));
+    expect(session.execute("stable", []).message).toBe("stable");
+    expect(session.execute("help", []).message).toContain("stable");
+    expect(() => session.execute("late", [])).toThrow("unknown command");
+    expect(log).toEqual([]);
+  });
+
   it("applies the same duplicate and manifest checks to config and code", async () => {
     const root = fixturePath();
     plugin(root, "dupe", "dupe", { commands: ["pending", "help"] }, activate(commandCode("pending") + commandCode("help")));
