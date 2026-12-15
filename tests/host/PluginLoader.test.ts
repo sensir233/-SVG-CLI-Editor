@@ -51,6 +51,42 @@ afterEach(() => {
 });
 
 describe("PluginLoader", () => {
+  it("rejects a staged rename to help without publishing earlier contributions", () => {
+    const log: string[] = [];
+    const { loader, session } = createEditor(message => log.push(message));
+    const help = session.execute("help", []).message;
+    const item = { ...command("temporary") };
+    expect(loader.activateCode({
+      manifest: { name: "rename", contributes: { commands: ["first", "help"] } },
+      implementation: { activate(context) {
+        context.register("commands", command("first"));
+        context.register("commands", item);
+        item.name = "help";
+      } }
+    })).toBe(false);
+    expect(log).toEqual(["error: duplicate registration: commands/help"]);
+    expect(session.execute("help", []).message).toBe(help);
+    for (const name of ["first", "temporary"]) {
+      expect(() => session.execute(name, [])).toThrow("unknown command");
+    }
+  });
+
+  it("validates the contract again before publishing any of the staged entries", () => {
+    const log: string[] = [];
+    const { loader, session } = createEditor(message => log.push(message));
+    const item = command("broken");
+    expect(loader.activateCode({
+      manifest: { name: "bad", contributes: { commands: ["first", "broken"] } },
+      implementation: { activate(context) {
+        context.register("commands", command("first"));
+        context.register("commands", item);
+        Object.assign(item, { execute: null });
+      } }
+    })).toBe(false);
+    expect(log).toEqual(["error: plugin failed to activate: bad (invalid registration: commands)"]);
+    expect(() => session.execute("first", [])).toThrow("unknown command");
+  });
+
   it("preserves built-ins, rejects all four module failures, and continues in config order", async () => {
     const root = fixturePath();
     const log: string[] = [];
