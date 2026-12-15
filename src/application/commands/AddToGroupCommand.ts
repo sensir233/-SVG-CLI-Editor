@@ -2,7 +2,6 @@ import { CommandArguments } from "../CommandArguments.js";
 import type { CommandContext } from "../CommandContext.js";
 import { CommandResult } from "../CommandResult.js";
 import type { EditorCommand } from "../EditorCommand.js";
-import { ShapeTypeNameVisitor } from "../ShapeTypeNameVisitor.js";
 
 export class AddToGroupCommand implements EditorCommand {
   public readonly name = "addto";
@@ -21,7 +20,7 @@ export class AddToGroupCommand implements EditorCommand {
     const group = context.requireContainer(groupId);
     const shape = context.requireShape(shapeId);
     context.requireDocument().addShapeToGroup(group.id, shape.id);
-    const typeName = shape.accept(new ShapeTypeNameVisitor());
+    const typeName = shape.kind;
 
     return new CommandResult(
       `${typeName}#${shape.id} moved into g#${group.id}`

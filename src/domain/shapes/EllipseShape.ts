@@ -3,6 +3,7 @@ import type { ShapeVisitor } from "../ShapeVisitor.js";
 import { StyledShape } from "./StyledShape.js";
 
 export class EllipseShape extends StyledShape {
+  public readonly kind: string = "ellipse";
   private _cx: number;
   private _cy: number;
   private _rx: number;

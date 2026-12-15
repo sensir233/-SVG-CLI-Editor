@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApplicationError } from "../../src/application/ApplicationError.js";
-import { ShapeFactory } from "../../src/application/ShapeFactory.js";
+import { createTestEditor } from "./TestEditor.js";
 import { CircleShape } from "../../src/domain/shapes/CircleShape.js";
 import { EllipseShape } from "../../src/domain/shapes/EllipseShape.js";
 import { GroupShape } from "../../src/domain/shapes/GroupShape.js";
@@ -10,7 +10,7 @@ import { TextShape } from "../../src/domain/shapes/TextShape.js";
 
 describe("ShapeFactory", () => {
   it("creates all six supported SVG types through one type registry", () => {
-    const factory = new ShapeFactory();
+    const factory = createTestEditor().shapes;
 
     const rect = factory.create("rect", "rect", ["1", "2", "3", "4", "red"]);
     const circle = factory.create("circle", "circle", ["5", "6", "7", "blue"]);
@@ -33,7 +33,7 @@ describe("ShapeFactory", () => {
   });
 
   it("reports the required unknown type error and does not implement box", () => {
-    const factory = new ShapeFactory();
+    const factory = createTestEditor().shapes;
 
     expect(() => factory.create("hexagon", "h", [])).toThrowError(
       ApplicationError
@@ -47,7 +47,7 @@ describe("ShapeFactory", () => {
   });
 
   it("rejects missing and extra type parameters", () => {
-    const factory = new ShapeFactory();
+    const factory = createTestEditor().shapes;
 
     expect(() => factory.create("rect", "r", ["0", "0", "1"])).toThrow(
       "usage: create rect"

@@ -4,6 +4,15 @@ import type { ShapeVisitor } from "../ShapeVisitor.js";
 import { StyledShape } from "./StyledShape.js";
 
 export class GroupShape extends StyledShape {
+  public readonly kind: string = "g";
+
+  public override get isContainer(): boolean {
+    return true;
+  }
+
+  public assertCanUngroup(): void {}
+
+  public assertCanRemoveChild(_child: Shape): void {}
   private readonly _children: Shape[] = [];
   #managedByDocument = false;
   #structureToken: object | null = null;
@@ -90,6 +99,7 @@ export class GroupShape extends StyledShape {
       return undefined;
     }
 
+    this.assertCanRemoveChild(this._children[index]!);
     const [removed] = this._children.splice(index, 1);
     return removed;
   }

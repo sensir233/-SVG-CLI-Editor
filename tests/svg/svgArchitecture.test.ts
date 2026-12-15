@@ -20,7 +20,7 @@ describe("SVG adapter architecture", () => {
     }
   });
 
-  it("keeps read/write responsibilities separate and visitor-based", () => {
+  it("keeps read/write responsibilities separate and provider-based", () => {
     const reader = readFileSync(
       join(projectRoot, "src/svg/SvgDocumentReader.ts"),
       "utf8"
@@ -36,7 +36,7 @@ describe("SVG adapter architecture", () => {
 
     expect(reader).toContain("ShapeFactory");
     expect(writer).toContain("SvgShapeSerializer");
-    expect(serializer).toContain("ShapeVisitor");
+    expect(serializer).toContain("this.shapes.toSvg(shape)");
 
     for (const source of [reader, writer, serializer]) {
       expect(source).not.toMatch(/switch\s*\(/);

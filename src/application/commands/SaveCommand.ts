@@ -32,7 +32,8 @@ export class SaveCommand implements EditorCommand {
     this.writer.write(document, path);
     return new CommandResult(
       `saved to ${path} (${document.shapeCount} elements)`,
-      "document"
+      "document",
+      true
     );
   }
 }

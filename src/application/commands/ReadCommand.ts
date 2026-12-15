@@ -28,6 +28,6 @@ export class ReadCommand implements EditorCommand {
       `read ${path} (${result.document.shapeCount} elements)`
     ];
 
-    return new CommandResult(lines.join("\n"), "document");
+    return new CommandResult(lines.join("\n"), "document", true);
   }
 }

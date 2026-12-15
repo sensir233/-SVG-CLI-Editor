@@ -3,6 +3,7 @@ import type { ShapeVisitor } from "../ShapeVisitor.js";
 import { StyledShape } from "./StyledShape.js";
 
 export class RectShape extends StyledShape {
+  public readonly kind: string = "rect";
   private _x: number;
   private _y: number;
   private _width: number;

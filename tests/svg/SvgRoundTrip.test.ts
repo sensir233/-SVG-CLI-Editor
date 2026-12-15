@@ -1,3 +1,4 @@
+import { createTestEditor } from "../application/TestEditor.js";
 import {
   mkdtempSync,
   rmSync
@@ -6,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DocumentSnapshotter } from "../../src/application/history/DocumentSnapshotter.js";
-import { ShapeFactory } from "../../src/application/ShapeFactory.js";
 import { CircleShape } from "../../src/domain/shapes/CircleShape.js";
 import { EllipseShape } from "../../src/domain/shapes/EllipseShape.js";
 import { GroupShape } from "../../src/domain/shapes/GroupShape.js";
@@ -43,11 +43,11 @@ describe("SVG round-trip", () => {
     document.addShape(inner, outer);
     document.addShape(rect, inner);
     document.addShape(text, inner);
-    const factory = new ShapeFactory();
+    const factory = createTestEditor().shapes;
     const snapshotter = new DocumentSnapshotter(factory);
     const before = snapshotter.capture(document);
 
-    new SvgDocumentWriter().write(document, path);
+    new SvgDocumentWriter(createTestEditor().shapes).write(document, path);
     const result = new SvgDocumentReader(factory).read(path);
     const after = snapshotter.capture(result.document);
 

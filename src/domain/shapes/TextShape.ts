@@ -3,6 +3,7 @@ import type { ShapeVisitor } from "../ShapeVisitor.js";
 import { StyledShape } from "./StyledShape.js";
 
 export class TextShape extends StyledShape {
+  public readonly kind: string = "text";
   private _x: number;
   private _y: number;
   private _text: string;

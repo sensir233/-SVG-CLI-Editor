@@ -2,7 +2,6 @@ import { CommandArguments } from "../CommandArguments.js";
 import type { CommandContext } from "../CommandContext.js";
 import { CommandResult } from "../CommandResult.js";
 import type { EditorCommand } from "../EditorCommand.js";
-import { ShapeTypeNameVisitor } from "../ShapeTypeNameVisitor.js";
 
 export class ScaleShapeCommand implements EditorCommand {
   public readonly name = "scale";
@@ -20,7 +19,7 @@ export class ScaleShapeCommand implements EditorCommand {
     const factor = commandArguments.finiteNumber(1, "factor");
     const shape = context.requireShape(id);
     shape.scale(factor);
-    const typeName = shape.accept(new ShapeTypeNameVisitor());
+    const typeName = shape.kind;
     return new CommandResult(`${typeName}#${id} scaled by ${factor}`);
   }
 }

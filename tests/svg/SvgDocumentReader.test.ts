@@ -1,3 +1,4 @@
+import { createTestEditor } from "../application/TestEditor.js";
 import {
   mkdirSync,
   mkdtempSync,
@@ -8,7 +9,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApplicationError } from "../../src/application/ApplicationError.js";
-import { ShapeFactory } from "../../src/application/ShapeFactory.js";
 import { CircleShape } from "../../src/domain/shapes/CircleShape.js";
 import { EllipseShape } from "../../src/domain/shapes/EllipseShape.js";
 import { GroupShape } from "../../src/domain/shapes/GroupShape.js";
@@ -29,7 +29,7 @@ function createSvgFile(content: string, path = "input.svg"): string {
 }
 
 function reader(): SvgDocumentReader {
-  return new SvgDocumentReader(new ShapeFactory());
+  return new SvgDocumentReader(createTestEditor().shapes);
 }
 
 afterEach(() => {

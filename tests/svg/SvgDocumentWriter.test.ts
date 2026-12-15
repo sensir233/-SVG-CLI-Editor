@@ -1,3 +1,4 @@
+import { createTestEditor } from "../application/TestEditor.js";
 import {
   existsSync,
   mkdirSync,
@@ -50,7 +51,7 @@ describe("SvgDocumentWriter", () => {
       group
     );
 
-    new SvgDocumentWriter().write(document, path);
+    new SvgDocumentWriter(createTestEditor().shapes).write(document, path);
     const xml = readFileSync(path, "utf8");
 
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
@@ -68,7 +69,7 @@ describe("SvgDocumentWriter", () => {
   it("replaces an existing file safely", () => {
     const directory = temporaryDirectory();
     const path = join(directory, "existing.svg");
-    const writer = new SvgDocumentWriter();
+    const writer = new SvgDocumentWriter(createTestEditor().shapes);
     const first = new SvgDocument(100, 100);
     first.addShape(new RectShape("first", 0, 0, 1, 1));
     const second = new SvgDocument(200, 200);
@@ -90,7 +91,7 @@ describe("SvgDocumentWriter", () => {
     const directory = temporaryDirectory();
     const target = join(directory, "target");
     mkdirSync(target);
-    const writer = new SvgDocumentWriter();
+    const writer = new SvgDocumentWriter(createTestEditor().shapes);
     const document = new SvgDocument(100, 100);
 
     expect(() => writer.write(document, target)).toThrow(
@@ -105,7 +106,7 @@ describe("SvgDocumentWriter", () => {
     const path = join(directory, "missing", "output.svg");
 
     expect(() =>
-      new SvgDocumentWriter().write(new SvgDocument(100, 100), path)
+      new SvgDocumentWriter(createTestEditor().shapes).write(new SvgDocument(100, 100), path)
     ).toThrow(`cannot write file: ${path}`);
   });
 });

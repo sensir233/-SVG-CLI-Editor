@@ -3,7 +3,7 @@ import type { CommandResult } from "./CommandResult.js";
 
 export type CommandCategory = "edit" | "document" | "readOnly" | "history";
 
-export interface EditorCommand {
+export interface Command {
   readonly name: string;
   readonly usage: string;
   readonly description: string;
@@ -13,3 +13,5 @@ export interface EditorCommand {
     arguments_: readonly string[]
   ): CommandResult;
 }
+
+export type EditorCommand = Command;

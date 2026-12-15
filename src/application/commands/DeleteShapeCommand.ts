@@ -2,7 +2,6 @@ import { CommandArguments } from "../CommandArguments.js";
 import type { CommandContext } from "../CommandContext.js";
 import { CommandResult } from "../CommandResult.js";
 import type { EditorCommand } from "../EditorCommand.js";
-import { ShapeTypeNameVisitor } from "../ShapeTypeNameVisitor.js";
 
 export class DeleteShapeCommand implements EditorCommand {
   public readonly name = "delete";
@@ -19,7 +18,7 @@ export class DeleteShapeCommand implements EditorCommand {
     const id = commandArguments.required(0);
 
     const shape = context.requireShape(id);
-    const typeName = shape.accept(new ShapeTypeNameVisitor());
+    const typeName = shape.kind;
     context.requireDocument().removeShape(id);
     return new CommandResult(`${typeName}#${id} deleted`);
   }

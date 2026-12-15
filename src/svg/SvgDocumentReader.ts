@@ -5,7 +5,6 @@ import { ApplicationError } from "../application/ApplicationError.js";
 import type { DocumentReader } from "../application/io/DocumentReader.js";
 import { SvgReadResult } from "../application/io/SvgReadResult.js";
 import type { ShapeFactory } from "../application/ShapeFactory.js";
-import { GroupShape } from "../domain/shapes/GroupShape.js";
 import type { Shape } from "../domain/Shape.js";
 import { SvgDocument } from "../domain/SvgDocument.js";
 
@@ -111,28 +110,10 @@ export class SvgDocumentReader implements DocumentReader {
       }
     }
 
-    const shape = this.shapeFactory.createFromSvg(
-      tag,
-      id,
-      attributes,
-      tag === "text" ? (element.textContent ?? "") : ""
+    const children = this.directShapeElements(element).map((child) => () =>
+      this.buildShape(child, usedIds, counters, warnings)
     );
-    const children = this.directShapeElements(element);
-
-    if (shape instanceof GroupShape) {
-      for (const child of children) {
-        shape.appendChild(
-          this.buildShape(child, usedIds, counters, warnings)
-        );
-      }
-    } else if (children.length > 0) {
-      throw new ApplicationError(
-        "INVALID_ARGUMENT",
-        `unsupported child element in <${tag}>`
-      );
-    }
-
-    return shape;
+    return this.shapeFactory.createFromSvg(tag, id, attributes, element.textContent ?? "", children);
   }
 
   private collectShapeElements(root: Element): Element[] {

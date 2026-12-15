@@ -1,22 +1,23 @@
+import { ExtensionRegistry } from "./extensions/ExtensionRegistry.js";
 import { ApplicationError } from "./ApplicationError.js";
 import type { EditorCommand } from "./EditorCommand.js";
 
 export class CommandRegistry {
-  private readonly _commands = new Map<string, EditorCommand>();
+  public constructor(private readonly extensions = new ExtensionRegistry()) {}
 
   public register(command: EditorCommand): void {
-    if (this._commands.has(command.name)) {
+    if (this.extensions.get("commands", command.name) !== undefined) {
       throw new ApplicationError(
         "INVALID_ARGUMENT",
         `duplicate command registration: ${command.name}`
       );
     }
 
-    this._commands.set(command.name, command);
+    this.extensions.register("commands", command);
   }
 
   public resolve(name: string): EditorCommand {
-    const command = this._commands.get(name);
+    const command = this.extensions.get("commands", name);
 
     if (command === undefined) {
       throw new ApplicationError(
@@ -29,6 +30,6 @@ export class CommandRegistry {
   }
 
   public list(): readonly EditorCommand[] {
-    return [...this._commands.values()];
+    return this.extensions.list("commands");
   }
 }

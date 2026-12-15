@@ -12,6 +12,12 @@ export abstract class Shape {
     this._id = id;
   }
 
+  public abstract readonly kind: string;
+
+  public get isContainer(): boolean {
+    return false;
+  }
+
   public get id(): string {
     return this._id;
   }
@@ -48,7 +54,10 @@ export abstract class Shape {
 
   public abstract setAttribute(attribute: string, value: string): void;
 
-  public abstract accept<T>(visitor: ShapeVisitor<T>): T;
+  /** Preserved for existing callers of the Phase 1 visitor API. */
+  public accept<T>(_visitor: ShapeVisitor<T>): T {
+    throw new DomainError("INVALID_STRUCTURE_OPERATION", `unsupported visitor for shape: ${this.kind}`);
+  }
 
   protected static parseFiniteNumber(
     attribute: string,

@@ -4,7 +4,6 @@ import type { CommandContext } from "../CommandContext.js";
 import { CommandResult } from "../CommandResult.js";
 import type { EditorCommand } from "../EditorCommand.js";
 import type { ShapeFactory } from "../ShapeFactory.js";
-import { ShapeTypeNameVisitor } from "../ShapeTypeNameVisitor.js";
 
 export class CreateShapeCommand implements EditorCommand {
   public readonly name = "create";
@@ -27,17 +26,11 @@ export class CreateShapeCommand implements EditorCommand {
     const id = commandArguments.required(1);
 
     const remaining = arguments_.slice(2);
-    const inIndex = remaining.indexOf("in");
+    const inIndex = remaining.length - 2;
     let shapeParameters = remaining;
     let parent: GroupShape | null = null;
 
-    if (inIndex !== -1) {
-      if (
-        inIndex !== remaining.length - 2 ||
-        remaining[inIndex + 1] === undefined
-      ) {
-        commandArguments.rejectUsage();
-      }
+    if (inIndex >= 0 && remaining[inIndex] === "in") {
 
       const parentId = commandArguments.required(2 + inIndex + 1);
 
@@ -47,11 +40,12 @@ export class CreateShapeCommand implements EditorCommand {
 
     const shape = this.factory.create(type, id, shapeParameters);
     document.addShape(shape, parent);
-    const typeName = shape.accept(new ShapeTypeNameVisitor());
+    const description = this.factory.providerOf(shape).describeCreation?.(shape) ??
+      `${shape.kind}#${shape.id} created`;
     const parentSuffix = parent === null ? "" : ` in g#${parent.id}`;
 
     return new CommandResult(
-      `${typeName}#${shape.id} created${parentSuffix}`
+      `${description}${parentSuffix}`
     );
   }
 }

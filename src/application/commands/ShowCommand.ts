@@ -2,7 +2,7 @@ import { CommandArguments } from "../CommandArguments.js";
 import type { CommandContext } from "../CommandContext.js";
 import { CommandResult } from "../CommandResult.js";
 import type { EditorCommand } from "../EditorCommand.js";
-import { ShowFormatter } from "../ShowFormatter.js";
+import type { ShowFormatter } from "../ShowFormatter.js";
 
 export class ShowCommand implements EditorCommand {
   public readonly name = "show";
@@ -10,7 +10,7 @@ export class ShowCommand implements EditorCommand {
   public readonly description = "Show detailed properties of a shape.";
   public readonly category = "readOnly";
 
-  public constructor(private readonly formatter = new ShowFormatter()) {}
+  public constructor(private readonly formatter: ShowFormatter) {}
 
   public execute(
     context: CommandContext,

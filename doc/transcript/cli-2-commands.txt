@@ -1,0 +1,14 @@
+# 在固定文件列表上重复调用 dir，并验证 read/save 不改变工作目录
+dir
+init 800 600
+stats
+create g scene
+create rect r1 0 0 20 10 in scene
+create box n1 120 100 160 60 "开始" in scene
+create circle c1 20 20 5
+stats
+dir
+read docs/input.svg
+save ../outputs/saved.svg
+dir
+stats
