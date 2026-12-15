@@ -22,18 +22,19 @@ const cases = [
   { name: "cli-1", legacy: true, saved: "demo.svg" },
   { name: "cli-1-groups", legacy: true, saved: "flowchart.svg" },
   { name: "cli-1-box", legacy: false, saved: "flowchart-box.svg" },
-  { name: "cli-2-commands", legacy: false, saved: "../outputs/saved.svg" }
+  { name: "cli-2-commands", legacy: false, saved: "../outputs/saved.svg" },
+  { name: "cli-5-labels", legacy: false, saved: "member5-demo.svg" }
 ];
 
 function populateBaseline() {
   const git = (...args) => execFileSync("git", args, { cwd: root, maxBuffer: 8 * 1024 * 1024 });
-  const files = git("ls-tree", "-r", "--name-only", "-z", "final", "--", "src", "package.json")
+  const files = git("ls-tree", "-r", "--name-only", "-z", "refs/tags/final", "--", "src", "package.json")
     .toString("utf8").split("\0").filter(Boolean);
   assert.ok(files.includes("src/main.ts"), "The final tag must contain the Phase 1 CLI");
   for (const name of files) {
     const dest = join(baseline, name);
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, git("show", "final:" + name));
+    writeFileSync(dest, git("show", "refs/tags/final:" + name));
   }
 }
 
@@ -60,6 +61,8 @@ function assertBytes(actual, expected, description) {
 }
 
 function setup(cwd, name) {
+  // Recreate the same input tree even if a previous run left extra files.
+  rmSync(join(workspace, name), { recursive: true, force: true });
   mkdirSync(cwd, { recursive: true });
   const fixture = join(transcriptDir, "fixtures", "other.svg");
   if (name === "cli-1") copyFileSync(fixture, join(cwd, "other.svg"));
@@ -76,6 +79,14 @@ function setup(cwd, name) {
 
 function ensureOutput(name, output, svg) {
   const text = output.toString("utf8");
+  if (name === "cli-5-labels") {
+    assert.ok(!text.includes("error:"));
+    assert.ok(text.includes("g#n1 (box) *\n"));
+    assert.ok(text.includes("undo complete\nsvg> svg (800x600)\n└── g#n1 (box)\n"));
+    assert.ok(text.includes("redo complete\nsvg> g#n1 (box) *\n"));
+    const saved = svg.toString("utf8");
+    assert.ok(saved.includes('data-kind="box"') && saved.includes("开始") && !saved.includes("完成"));
+  }
   if (name === "cli-1-box") {
     assert.ok(text.includes('box#n2 label updated: "处理数据 v2"'));
     assert.ok(text.includes("g#n2 (box) *"));
@@ -102,13 +113,13 @@ try {
     const savedPath = join(cwd, saved);
     const code = execute(currentEntry, legacy ? ["--no-plugins"] : [], input, cwd, compiled);
     const codeSvg = readFileSync(savedPath);
-    rmSync(savedPath);
+    setup(cwd, name);
     const configured = execute(currentEntry, ["--config", legacy ? baselineConfig : config], input, cwd, compiled);
     const configuredSvg = readFileSync(savedPath);
-    rmSync(savedPath);
     assertBytes(configured, code, name + " code/config stdout");
     assertBytes(configuredSvg, codeSvg, name + " code/config SVG");
     if (legacy) {
+      setup(cwd, name);
       const original = execute(join(baseline, "src/main.ts"), [], input, cwd);
       assertBytes(code, original, name + " final stdout");
       assertBytes(codeSvg, readFileSync(savedPath), name + " final SVG");
