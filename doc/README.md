@@ -1,9 +1,74 @@
 # SVG 命令行编辑器架构
 github地址：https://github.com/sensir233/-SVG-CLI-Editor.git
 
+## Lab1 Phase 2 · 第一部分 VSCode 扩展
+
+扩展源码在 [vscode-svg/](../vscode-svg/)，示例文件为 [demo.svg](../vscode-svg/examples/demo.svg)。本节是 A.3 的说明与演示，完整分析见 [part1-vscode.md](part1-vscode.md)，29 项验证及命令输出见 [成员一验证记录](member1-verification.md)。
+
+### 安装与启动
+
+```bash
+cd vscode-svg
+npm ci
+npm run compile
+npm test
+npm run test:host
+```
+
+`npm test` 运行 11 个解析器和路径判断的单元测试。`npm run test:host` 用本机安装的 VSCode 启动真实 Extension Host，检查文件标记、符号注册、源码范围、未保存编辑和不完整 XML。手动演示时，在 VSCode 中打开 `vscode-svg/` 并按 F5，开发宿主会打开 `examples/` 工作区。该工作区把 `*.svg` 关联到文本编辑器，避免默认的图像预览挡住 Outline。
+
+### 演示
+
+![Explorer 中 demo.svg 右侧显示 []，普通文件和目录没有标记](../vscode-svg/docs/images/vscode-svg-badge.jpg)
+
+*文件标记：`demo.svg` 右侧显示 `[]`。`note.txt`、`sample.ts`、普通目录和名为 `fake.svg` 的目录都没有标记，文件名不变。*
+
+![Outline 展示 svg、g#flow、rect#start 等嵌套层级，点击 rect#start 后光标位于第 4 行](../vscode-svg/docs/images/vscode-svg-outline.jpg)
+
+*大纲定位：Outline 展示 `svg > g#flow > rect#start` 等层级，无 id 的元素只显示 `text`。点击 `rect#start` 后光标落在第 4 行第 6 列。*
+
+另有两张截图：[未保存编辑后大纲自动更新](../vscode-svg/docs/images/vscode-svg-edit.jpg)、[不完整 XML 时保留可恢复部分且扩展不崩溃](../vscode-svg/docs/images/vscode-svg-incomplete.jpg)。
+
+实现前先观察了 VSCode 现有的大纲（[part1-vscode.md §0](part1-vscode.md)）。`.svg` 在 VSCode 中属于 `xml` 语言，内置 xml 扩展只有语法高亮，没有注册符号提供器，所以 SVG 文本原本没有大纲。VSCode 已有通用的 Outline、面包屑和跟随光标，扩展只需要补上“SVG 文本 → 符号树”这一数据来源。
+
+### VSCode 与插件的职责
+
+VSCode 拥有 Explorer、文本文档模型和 Outline 视图，决定何时向扩展查询数据，并负责渲染、点击和刷新。插件不画界面，也不改文件，只在被调用时返回数据。
+
+[extension.ts](../vscode-svg/src/extension.ts) 的 `activate()` 注册两个提供器，并放入 `context.subscriptions` 以便停用时释放：
+
+```text
+activate()
+  ├─ window.registerFileDecorationProvider(SvgFileDecorationProvider)
+  └─ languages.registerDocumentSymbolProvider({ pattern: "**/*.svg" }, SvgDocumentSymbolProvider)
+
+Explorer 渲染文件行   → provideFileDecoration(uri)        → { badge: "[]", tooltip }
+Outline 需要符号      → provideDocumentSymbols(document)  → DocumentSymbol[]（含 range、selectionRange、children）
+用户编辑未保存文本    → VSCode 重新请求符号                → 解析 document.getText() 的最新内容
+```
+
+调用方向始终是 VSCode 调用插件。用 `pattern` 而不是 `language: "xml"` 注册，是为了不给 `.csproj`、`.xaml` 等其他 xml 文件生成 SVG 大纲。
+
+### 文件装饰与 Decorator、Adapter
+
+- **不是经典 Decorator。** GoF Decorator 持有被装饰对象，实现同一接口，并替换客户端拿到的引用，可以层层嵌套。`FileDecorationProvider` 既不包装文件对象，也不实现文件的接口，Explorer 的文件树仍由 VSCode 持有。插件只是一个被查询的提供器，返回的 `FileDecoration` 是一份 UI 元数据，由 VSCode 在渲染时附加到原来的文件行上。“装饰”在这里是界面含义，不是对象组合含义。
+- **更接近 Adapter。** 两个提供器都把扩展内部的数据转换成 VSCode 规定的目标接口：文件路径和 `FileStat` 转成 `FileDecoration`；扫描器得到的 `SvgOutlineNode { tag, id, offsets, children }` 转成 `DocumentSymbol { name, kind, range, selectionRange, children }`。从注册机制看，它们又是 VSCode 定义接口、插件提供实现、宿主按需调用的策略式扩展点。
+
+### Phase 1 代码的复用评估
+
+| Phase 1 模块 | 能否复用 | 原因 |
+|---|---|---|
+| [`SvgDocumentReader`](../src/svg/SvgDocumentReader.ts) | 不能直接复用 | 从文件读取完整文档，按 Phase 1 支持的子集校验后交给 `ShapeFactory` 构造领域对象。它不保留源码位置，也不面向编辑中的未保存文本和不完整 XML。 |
+| [`Shape`](../src/domain/Shape.ts)、[`SvgDocument`](../src/domain/SvgDocument.ts) | 只能复用规则 | 大纲只需要任意 XML 元素的标签、id 和层级。领域模型只覆盖六种图形，还带几何和样式语义。可以复用的是 id 唯一性和属性命名规则。 |
+| [`ShapeVisitor`](../src/domain/ShapeVisitor.ts) 等遍历代码 | 不能直接复用 | 遍历对象是领域图形，不是 XML 元素，也拿不到源码范围。 |
+| `@xmldom/xmldom` | 部分可用 | 0.9.12 的 locator 能给出元素起始行列，但没有结束范围和标签名范围，也不能从不完整 XML 中恢复。 |
+| 示例 SVG 和异常输入用例 | 可以复用 | 嵌套分组、无 id 元素、重复 id 等样例可以直接用于扩展测试。 |
+
+因此扩展实现了一个独立的、带源码位置的容错标签扫描器（[SvgOutlineParser.ts](../vscode-svg/src/outline/SvgOutlineParser.ts)）。如果以后把 Phase 1 的解析器重构为“从字符串解析并保留位置”的共享模块，两部分才可能共用解析代码。
+
 ## Lab1 Phase 2 · CLI 插件式重构
 
-CLI 以小组的 `p2` 分支为集成基线。第一部分的安装、职责分析和复用评估见 [VS Code A.3](part1-vscode.md)，文件标记、大纲定位和异常输入的截图及运行记录见 [成员一验证记录](member1-verification.md)。第三部分仍在本仓库，见 [dsh 插件说明](part3-dsh.md)。
+CLI 以小组的 `p2` 分支为集成基线。第一部分见上一节。第三部分仍在本仓库，见 [dsh 插件说明](part3-dsh.md)。
 
 ### 启动与装配
 
@@ -118,6 +183,7 @@ node scripts/metrics.mjs refs/tags/final HEAD
 
 | 过程节点 | 提交与证据 |
 | --- | --- |
+| VSCode 实践 | `70de69f`（PR #2）合入 [vscode-svg](../vscode-svg/) 的文件标记、SVG 大纲、示例和截图，以及 [A.3 分析](part1-vscode.md)。现有大纲的观察和本文档中的 A.3 说明由成员一的收尾提交补齐。 |
 | 框架可扩展 | `f01110b` 提供四个扩展点。首份 [指标](../docs/metrics/framework.md) 随后落库。 |
 | 命令插件 | `c4e9d89` 接入两个独立命令插件及目录访问适配器。 |
 | `box` 方式 A | `58e03bc` 新增 `src/plugins/shape-box/`，已有运行源码中只有 `src/host/CodePlugins.ts` 修改。 |

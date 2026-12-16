@@ -1,7 +1,43 @@
-# 第一部分：VSCode 插件实践（A.3 分析草稿）
+# 第一部分：VSCode 插件实践（A.1–A.3 说明）
 
 > 对应扩展源码：[`vscode-svg/`](../vscode-svg/)  
 > 对应需求：`phase_cli_2-研-1.md` 第一部分 A.1 / A.2 / A.3
+
+---
+
+## 0. VSCode 现有大纲的行为（A.2 前置观察）
+
+A.2 要求先观察 VSCode 现有的大纲，再做 SVG 大纲。下面分成两类：一类能从 VSCode 1.147.0 内置扩展清单核实（2026-12-16 复核），另一类是实际操作中看到的现象。
+
+### 0.1 没有本扩展时，`.svg` 为什么没有大纲
+
+| 观察项 | 结果 | 依据 |
+|---|---|---|
+| `.svg` 的语言模式 | `xml` | 内置 `extensions/xml/package.json` 的 `xml` 语言扩展名列表包含 `.svg` |
+| 内置 xml 扩展提供什么 | 只有语言配置和语法高亮 | 同一清单的 `contributes` 只有 `languages`、`grammars`，没有 `main` 入口，不运行代码 |
+| Outline 的数据从哪来 | 只来自已注册的 `DocumentSymbolProvider` | 内置 xml 扩展没有代码入口，不会注册 provider，所以 SVG 文本在 Outline 中没有节点 |
+| 双击 `.svg` 的默认打开方式 | 本机进入图像预览，而不是文本编辑器 | 2026-11-25 截图时的实际现象（见 §6 末尾），预览界面没有可供 Outline 显示的文本符号 |
+
+结论：VSCode 已经有通用的 Outline 视图、面包屑和“跟随光标”，缺的只是“SVG 文本 → 符号树”的数据来源。
+
+### 0.2 对照：有 provider 的语言如何表现
+
+打开一个 Markdown 文件（内置 Markdown 扩展为标题提供符号），可以看到 Outline 的通用行为：
+
+- 按层级展示标题，点击节点跳到对应标题；
+- 开启“跟随光标”后，光标所在的节点被高亮；
+- 编辑器顶部的面包屑显示同一条路径；
+- 编辑后 Outline 自动刷新，不需要扩展发事件。
+
+这些行为都由 VSCode 根据 provider 返回的 `DocumentSymbol` 完成：`range` 决定一个节点覆盖哪段文本，`selectionRange` 决定点击后光标落在哪里。
+
+### 0.3 观察得出的设计决定
+
+1. 不自己画树视图，只实现 `DocumentSymbolProvider`。Outline、面包屑、跟随光标、排序和过滤都直接复用 VSCode 的实现。
+2. 用 `{ pattern: "**/*.svg" }` 注册，而不是 `{ language: "xml" }`。xml 语言还覆盖 `.csproj`、`.xaml`、`.xsd` 等几十种文件，不应该也给它们生成 SVG 大纲。
+3. 每个节点同时给出两个范围：`range` 覆盖整个元素，用于跟随光标；`selectionRange` 只覆盖开始标签名，点击 `rect#start` 时光标落在第 4 行 `rect` 的 `r` 上（第 6 列）。
+4. 刷新交给 VSCode：provider 每次都解析 `document.getText()`，不缓存，也不声明自定义刷新事件（见 §2 末尾）。
+5. 演示工作区用 `workbench.editorAssociations` 把 `*.svg` 关联到文本编辑器，避免默认图像预览遮住 Outline。
 
 ---
 
