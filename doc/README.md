@@ -7,6 +7,8 @@ CLI 以小组的 `p2` 分支为集成基线。第一部分的安装、职责分�
 
 ### 启动与装配
 
+[成员 6 联合验收记录](member6-integration.md) 汇总开发与联调版本、复现命令、分模块测试和后续交付条件。
+
 ```bash
 npm ci
 npm run build
@@ -98,7 +100,8 @@ npm test
 npm run build
 npm run verify:cli
 node scripts/verify-cli.mjs --compiled
-node scripts/metrics.mjs final 4f085e3
+npm run verify:box-diff
+node scripts/metrics.mjs refs/tags/final HEAD
 ```
 
 测试覆盖加载器的缺失模块、无默认导出、清单不匹配、激活异常、重复注册与回滚。[`dir`](../tests/plugins/dir.test.ts) 同时用测试替身和临时目录验证。[`box`](../tests/plugins/box.test.ts)、[属性事务](../tests/plugins/attributeHandlers.test.ts)、[`stats`](../tests/plugins/stats.test.ts) 和 [`modified-star`](../tests/plugins/modifiedStar.test.ts) 可以分别运行。
@@ -111,6 +114,7 @@ node scripts/metrics.mjs final 4f085e3
 | Phase 1 §6.1 版本 A | A、B、`final` | `da3026e285be` |
 | Phase 1 §6.1 版本 B | A、B | `dffa9c59a49a` |
 | `stats` 与 `dir` | A、B | `deae8fa6500f` |
+| 双标签、保存与撤销重做 | A、B | `29133b6fef76` |
 
 | 过程节点 | 提交与证据 |
 | --- | --- |
@@ -119,7 +123,7 @@ node scripts/metrics.mjs final 4f085e3
 | `box` 方式 A | `58e03bc` 新增 `src/plugins/shape-box/`，已有运行源码中只有 `src/host/CodePlugins.ts` 修改。 |
 | `box` 方式 B | `ea3c3b9` 新增同一插件和两个验收测试，已有文件仅修改 `plugins.config.json`。 |
 | 标签 | `60f4585` 将独立的 `modified-star` 接入两种装配，与 `(box)` 并存。 |
-| 收尾 | [CLI 重构指标](../docs/metrics/README.md) 以 `final` 和完成运行代码的提交比较。小组发布后可用 `node scripts/metrics.mjs final refs/tags/p2` 从 Git 重新生成。 |
+| 成员 6 验收 | [成员 6 阶段指标](../docs/metrics/member6.md) 对照上期标签和开发提交 `a4a2f83`。另保留 [成员 2 阶段数据](../docs/metrics/README.md)。发布后用 `node scripts/metrics.mjs refs/tags/final refs/tags/p2` 复核交付数据。 |
 
 撤销和重做的回显沿用 `final` 的 `undo complete` 与 `redo complete`。示范会话通过后续 `tree` 和读回核对实际状态。
 

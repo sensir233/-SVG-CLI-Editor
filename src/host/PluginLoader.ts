@@ -72,7 +72,7 @@ function contributionNames(value: unknown): Record<ContributionCategory, string[
   return names;
 }
 
-function assertContribution(category: ContributionCategory, entry: unknown): void {
+function assertContribution<K extends ContributionCategory>(category: K, entry: unknown): asserts entry is Contribution[K] {
   if (!categories.includes(category) || !isRecord(entry) ||
     typeof entry.name !== "string" || entry.name.trim().length === 0 ||
     methods[category].some((method) => typeof entry[method] !== "function")) {
@@ -87,6 +87,21 @@ function assertContribution(category: ContributionCategory, entry: unknown): voi
     !/^[A-Za-z_][\w.-]*$/.test(entry.svgTag))) {
     throw new Error(`invalid shape SVG tag: ${entry.name}`);
   }
+}
+
+// Copy the public contract, not the plugin's mutable state. Methods still run on
+// their original instance (including decorators with private save-point data).
+function checkedEntry<K extends ContributionCategory>(category: K, entry: Contribution[K]): Contribution[K] {
+  const result: Record<string, unknown> = { name: entry.name };
+  const fields: string[] = [...methods[category]];
+  if (category === "commands") fields.push("usage", "description", "category");
+  if (category === "shapes") fields.push("svgTag", "isContainer", "allowUnknownKind", "describeCreation");
+  for (const key of fields) {
+    const value = Reflect.get(entry, key);
+    if (value !== undefined) result[key] = typeof value === "function" ? value.bind(entry) : value;
+  }
+  assertContribution(category, result);
+  return result;
 }
 
 export class PluginLoader {
@@ -122,8 +137,8 @@ export class PluginLoader {
 
   private activate(implementation: unknown, manifest: unknown, options: unknown, label: string): boolean {
     const name = isRecord(manifest) && typeof manifest.name === "string" ? manifest.name : label;
-    const staged = new ExtensionRegistry();
-    const pending: (() => void)[] = [];
+    const staged = new Set<string>();
+    const pending: { category: ContributionCategory; entry: Contribution[ContributionCategory]; name: string }[] = [];
     let failure: Error | undefined;
     let open = true;
 
@@ -137,11 +152,12 @@ export class PluginLoader {
       try {
         assertContribution(category, entry);
         const registeredName = entry.name;
-        if (staged.get(category, registeredName) || this.extensions.get(category, registeredName)) {
+        const key = `${category}/${registeredName}`;
+        if (staged.has(key) || this.extensions.get(category, registeredName)) {
           throw new DuplicateRegistration(category, registeredName);
         }
-        staged.register(category, entry);
-        pending.push(() => this.extensions.register(category, entry));
+        staged.add(key);
+        pending.push({ category, entry, name: registeredName });
       } catch (error) {
         failure ??= error instanceof Error ? error : new Error(String(error));
         throw error;
@@ -153,12 +169,25 @@ export class PluginLoader {
         throw new Error("default export must provide activate(context, options)");
       }
       const result: unknown = implementation.activate({ register }, options);
+      open = false;
       if (result !== undefined) {
         void Promise.resolve(result).catch(() => {});
         throw new Error("activate must be synchronous and return void");
       }
       if (failure !== undefined) {
         throw failure;
+      }
+      for (const item of pending) {
+        const { category } = item;
+        const entry = checkedEntry(category, item.entry);
+        if (this.extensions.get(category, entry.name) ||
+            (item.name !== entry.name && staged.has(`${category}/${entry.name}`))) {
+          throw new DuplicateRegistration(category, entry.name);
+        }
+        if (item.name !== entry.name) {
+          throw new Error(`registration name changed: ${category}/${item.name}`);
+        }
+        item.entry = entry;
       }
     } catch (error) {
       const reason = failure ?? error;
@@ -173,15 +202,15 @@ export class PluginLoader {
     const declaredRaw = isRecord(manifest) ? manifest.contributes : undefined;
     const declared = contributionNames(declaredRaw);
     const registered = Object.fromEntries(categories.map((category) => [
-      category, staged.list(category).map(({ name: registeredName }) => registeredName).sort()
+      category, pending.filter(item => item.category === category).map(item => item.name).sort()
     ]));
     if (declared === undefined || JSON.stringify(declared) !== JSON.stringify(registered)) {
       this.print(`error: plugin manifest mismatch: ${name} (declared: ${JSON.stringify(declared ?? declaredRaw)}, registered: ${JSON.stringify(registered)})`);
       return false;
     }
 
-    for (const publish of pending) {
-      publish();
+    for (const { category, entry } of pending) {
+      this.extensions.register(category, entry);
     }
     return true;
   }
