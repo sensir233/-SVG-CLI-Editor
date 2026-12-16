@@ -75,7 +75,7 @@ dsh 是“一切都是插件”的微内核架构。课程文档给出的插件�
 
 尚未确认/未验证：
 
-- 插件已用 dsh `0.2.2-rc.5` 的 patch overlay 实际加载（见第 5 节），但还没有在真实模型会话里让模型调用 `svg_validate`；
+- 插件已用 dsh `0.2.2-rc.5` 的 patch overlay 实际加载，并在真实模型会话里被模型调用（见第 5 节）；其他宿主版本的模型会话未验证；
 - 本次仅复验 dsh `0.2.2-rc.5` 的安装/启动和 dsh-tools `0.2.2-rc.5`、`0.2.3-alpha.2` 的执行管线；peer 范围内的其他版本尚未验证。
 
 ---
@@ -187,17 +187,20 @@ npm run test:pipeline
 
 证据：[安装摘要](verification/member1/dsh-install-summary.txt)、[HTTP 验证](verification/member1/dsh-http.txt)、[alpha 管线](verification/member1/dsh-pipeline-alpha.txt)、[rc 管线](verification/member1/dsh-pipeline-rc.txt)。
 
-### 待完成的 dsh 会话验证
+### 真实模型会话验证
 
-在有 dsh 模型会话/凭据的环境中执行：
+2026-12-16 在小组 `p2` 的 `8cb0a59` 上验证。宿主为 dsh `0.2.2-rc.5`，以 headless `--json` 只读方式运行，使用临时模型配置，通过临时 patch 加载该提交编译出的 `dsh-plugin/lib/index.js`。提示词要求模型只用 `svg_validate`，先校验含重复 id 的 SVG，再把第二个 `start` 改成 `end` 后重新校验：
 
-先按 README 创建并安装 Web profile，再执行 `npm exec --yes @deepseek-ai/dsh@0.2.2-rc.5 -- --profile svg-demo --no-open`。本次没有使用模型凭据。
+| 调用 | 输入 | 工具返回 |
+|---|---|---|
+| 第 1 次 | `rect#start` 与 `circle#start` | `SVG is invalid: duplicate id: start` |
+| 第 2 次 | 第二个 id 改为 `end`，其他不变 | `SVG is valid: 420x220, 3 elements, ids: start, end` |
 
-然后在会话中让模型调用 `svg_validate`，记录：
+两次 `tool_result` 的 `status` 都是 `completed`，第一次表示工具正常返回了“无效”结论。输入由模型修改，插件只读。成对的 `tool_call` / `tool_result` 事件、课堂复现步骤和无网络时的替代演示见 [调用记录](verification/member1/dsh-real-model-call.txt)。记录已去掉会话、路径和账号信息。
 
-- 成功用例截图/日志；
-- 失败用例（重复 id、畸形 XML）截图/日志；
-- dsh 版本、Node 版本、插件版本。
+畸形 XML 的失败路径没有在真实会话中重复，由上面的无模型管线覆盖。
+
+如需在自己的环境复现，先按 README 创建并安装 Web profile，再执行 `npm exec --yes @deepseek-ai/dsh@0.2.2-rc.5 -- --profile svg-demo --no-open`，并自行配置模型凭据。
 
 ### 演示脚本
 
@@ -254,7 +257,7 @@ Use svg_validate on:
 
 - 只做结构校验，不做完整 SVG 规范/CSS/引用校验；
 - 缺少 `width`/`height`、只有 `viewBox` 的 SVG 目前判为无效；
-- 未让真实模型在 dsh 会话中调用工具（安装、Web 服务和无模型执行管线已验证）；
+- 真实模型会话只在 dsh `0.2.2-rc.5` 的 headless 模式下验证过一次（重复 id 和修正后两次调用），Web 界面中的模型会话未截图；
 - 未实现 SVG 渲染/预览卡片。
 
 未来工作：
@@ -281,6 +284,6 @@ Use svg_validate on:
 - [x] pnpm 本地安装、profile bundle 合成和 Web HTTP 200
 - [x] 两个 dsh-tools 版本的 8 类输入输出管线回归
 - [x] 无模型安装/执行演示日志
-- [ ] 真实 dsh 模型会话调用验证
-- [ ] 真实模型会话截图/日志
+- [x] 真实 dsh 模型会话调用验证（headless，重复 id 与修正后各一次）
+- [x] 真实模型会话日志（[调用记录](verification/member1/dsh-real-model-call.txt)）
 - [ ] 发布到 npm / dsh 插件市场（可选）

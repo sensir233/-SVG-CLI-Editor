@@ -2,7 +2,9 @@
 
 验证日期：2026-11-25（Asia/Seoul）。对象：本地 `p2` 工作区，基于 `0bdcbc6` 的未提交修复；未提交、未 push。`final` 仍指向 Phase 1 基线 `46eba5b`。
 
-本表使用原验证文档第 4 节编号。29 项中 **27 PASS、2 UNVERIFIED**；PASS 仅指表中注明的方法和环境，不代表未测试的版本或平台。
+2026-12-16 在小组 `p2` 的 `8cb0a59` 上补验 P3-5 真实模型调用。
+
+本表使用原验证文档第 4 节编号。29 项中 **28 PASS、1 UNVERIFIED**；PASS 仅指表中注明的方法和环境，不代表未测试的版本或平台。
 
 ## 环境与命令证据
 
@@ -13,6 +15,7 @@
 - [dsh 15 个单测](verification/member1/dsh-unit.txt)、[构建](verification/member1/dsh-build.txt)。
 - [本地安装摘要](verification/member1/dsh-install-summary.txt)、[plugin add 输出](verification/member1/dsh-plugin-add.txt)、[Web HTTP 200](verification/member1/dsh-http.txt)。
 - [alpha 管线 8 类输入](verification/member1/dsh-pipeline-alpha.txt)、[rc 管线 8 类输入](verification/member1/dsh-pipeline-rc.txt)。
+- [真实模型会话调用](verification/member1/dsh-real-model-call.txt)：dsh 0.2.2-rc.5 headless 会话，临时模型配置。
 
 本地安装在当前源码的临时副本完成，`npm ci` 会执行 prepare。临时 DSH_HOME 的 profile 先由 `--from-default-profile web` 初始化，再安装插件绝对路径；最终同时存在 base、web-app、dsh-svg-validate 三个 bundle。真正启动命令为 `--profile svg-demo --no-open --port 0`，不追加 `web` 位置参数。服务启动后带本地访问令牌的 URL 返回 HTTP 200，验证后已停止服务；证据文件不包含令牌。
 
@@ -66,7 +69,7 @@
 | P3-2 核心单测 | PASS | 核心 7 个通过，含入口/输出契约共 15 个 |
 | P3-3 入口注册 | PASS | plugin.test.ts 8 个用例通过；实际 dsh 加载 |
 | P3-4 实际加载 | PASS | 本地 profile 配置含插件，实际服务加载并 HTTP 200 |
-| P3-5 真实模型调用 | UNVERIFIED | 未提供/使用模型凭据；无模型管线验证不能替代模型调用 |
+| P3-5 真实模型调用 | PASS | 2026-12-16 真实会话中模型两次调用 `svg_validate`：重复 id 返回 `SVG is invalid: duplicate id: start`，改名后返回 `SVG is valid: 420x220, 3 elements, ids: start, end`；[调用记录](verification/member1/dsh-real-model-call.txt) |
 | P3-6 安装到 profile | PASS | pnpm 本地 link 安装退出码 0，bundle 与配置均检查 |
 | P3-7 市场发布 | UNVERIFIED | 可选项，未发布，也未验证 git/npm 远程安装 |
 
@@ -84,11 +87,10 @@ npm test
 npm run test:pipeline
 ```
 
-安装与真实 Web 启动请按 [dsh README](../dsh-plugin/README.md) 的本地安装段落执行。所有工具调用均未调用付费模型。
+安装与真实 Web 启动请按 [dsh README](../dsh-plugin/README.md) 的本地安装段落执行。除 P3-5 的真实会话外，其余检查均未调用模型。真实会话的复现步骤见[调用记录](verification/member1/dsh-real-model-call.txt)末尾的“课堂复现”。
 
 ## 剩余边界
 
-- 真实模型会话调用仍待具备凭据的环境验证。
 - VSCode 1.85、macOS/Linux、其他 dsh 版本及 git/npm 发布安装路径未验证。
 - 市场 id 仍为占位值；发布前再补命名空间与发布资料，本次不发布。
 - 原有 doc/README.md 修改、图片删除、demo.svg 和 other.svg 未跟踪项均保留；本次未更改其内容，也未修改 Phase 1 CLI 源码。

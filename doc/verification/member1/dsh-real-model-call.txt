@@ -1,0 +1,56 @@
+﻿dsh 插件真实模型调用记录
+2026-12-16  |  SVG CLI Editor  |  p2  8cb0a59
+宿主 dsh 0.2.2-rc.5  /  headless --json  /  read-only
+临时模型配置 deepseek-v4-pro  /  anthropic-messages
+插件 dsh-svg-validate  /  工具 svg_validate
+本次通过临时 patch 加载该提交编译出的 dsh-plugin/lib/index.js。
+以下摘录保留了成对工具事件的实际字段。已去掉会话、路径和账号信息。
+
+演示提示词
+请只用 svg_validate 工具，不要运行命令或读写文件。先原样校验下面的 SVG，等工具返回后，把第二个 start 改成 end，保持其他内容不变，再调用一次 svg_validate 校验。最后用中文简要报告两次工具的真实结果，若工具不可用请直说。<svg width="420" height="220"><rect id="start" width="80" height="40"/><circle id="start" cx="160" cy="20" r="18"/></svg>
+
+插件加载
+[dsh-svg-validate] plugin loaded
+
+第 1 次调用
+{
+  "type": "tool_call",
+  "callId": "toolu_d8765c8bc8db4de898875f8c",
+  "tool": "svg_validate",
+  "input": {
+    "source": "<svg width=\"420\" height=\"220\"><rect id=\"start\" width=\"80\" height=\"40\"/><circle id=\"start\" cx=\"160\" cy=\"20\" r=\"18\"/></svg>"
+  }
+}
+{
+  "type": "tool_result",
+  "callId": "toolu_d8765c8bc8db4de898875f8c",
+  "status": "completed",
+  "result": "SVG is invalid: duplicate id: start"
+}
+
+第 2 次调用
+{
+  "type": "tool_call",
+  "callId": "toolu_30aafb63453e475f817aa4f1",
+  "tool": "svg_validate",
+  "input": {
+    "source": "<svg width=\"420\" height=\"220\"><rect id=\"start\" width=\"80\" height=\"40\"/><circle id=\"end\" cx=\"160\" cy=\"20\" r=\"18\"/></svg>"
+  }
+}
+{
+  "type": "tool_result",
+  "callId": "toolu_30aafb63453e475f817aa4f1",
+  "status": "completed",
+  "result": "SVG is valid: 420x220, 3 elements, ids: start, end"
+}
+
+会话结束状态  completed
+
+第一次的 completed 表示工具成功返回校验结果，SVG 仍有错误。第二次由模型改变输入字符串，插件只读。
+元素数包含根 svg。该检查不验证视觉效果，也不覆盖完整 SVG 标准。
+
+课堂复现
+1. 在已加载 dsh-svg-validate 的 dsh 会话中确认模型可用。本次使用临时配置，不依赖桌面默认模型设置。
+2. 复制上方演示提示词，展开两次 svg_validate 的输入和结果。确认改变的只有 circle 的 id。
+3. 如使用 headless --json，按 callId 配对 tool_call 和 tool_result，核对两次 result。
+4. 如现场没有网络，可直接展示上方事件，或在已构建的 dsh-plugin 目录执行 npm run test:pipeline 做无模型管线检查。

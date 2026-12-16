@@ -167,7 +167,7 @@ npm publish --access public
 - 用 dsh `0.2.2-rc.5` 的临时 profile + patch overlay 实际加载插件，终端输出 `[dsh-svg-validate] plugin loaded`，说明 `apply` 和 `ctx.tools.register` 执行成功；
 - 用 pnpm 11.25.0 在全新临时 Web profile 安装本地插件，配置中出现插件 bundle，实际服务 HTTP 返回 200；
 - 在 dsh-tools `0.2.3-alpha.2` 与 `0.2.2-rc.5` 的真实执行管线中，各 8 类输入全部通过（使用无模型上下文）；
-- 尚未在真实模型会话中让模型调用 `svg_validate`（需要 dsh 会话/模型凭据）；安装后请按上面的步骤验证，并把会话截图/日志补到 `doc/part3-dsh.md`。
+- 2026-12-16 在 dsh `0.2.2-rc.5` 的 headless 真实模型会话中，模型两次调用 `svg_validate`：重复 id 返回无效，修正后返回有效。记录见 [`doc/verification/member1/dsh-real-model-call.txt`](../doc/verification/member1/dsh-real-model-call.txt)，复现需要自行配置 dsh 模型凭据。
 
 ## 设计说明
 
